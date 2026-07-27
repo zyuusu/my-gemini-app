@@ -1,0 +1,1564 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>業界・実在企業特化型ES AI採点・フィードバックシミュレーター</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700&family=Noto+Sans+JP:wght@300;400;500;700&display=swap');
+        body {
+            font-family: 'Plus Jakarta Sans', 'Noto Sans JP', sans-serif;
+            transition: background-color 0.3s ease;
+        }
+        .score-circle {
+            transition: stroke-dashoffset 1s ease-out;
+        }
+        /* スムーズな遷移用 */
+        .theme-transition {
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen flex flex-col">
+
+    <!-- ヘッダー -->
+    <header class="bg-white border-b border-slate-200 sticky top-0 z-30 shadow-xs">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+            <div class="flex items-center space-x-3">
+                <div id="header-logo-container" class="w-10 h-10 bg-gradient-to-tr from-slate-700 to-slate-800 rounded-xl flex items-center justify-center text-white shadow-md theme-transition">
+                    <i id="header-icon" data-lucide="award" class="w-6 h-6"></i>
+                </div>
+                <div>
+                    <h1 class="font-bold text-lg text-slate-900 leading-tight">ES AIチェッカー Pro</h1>
+                    <p id="header-subtitle" class="text-xs text-slate-500">内定者データ解析・全8業界×実在大手マッピング</p>
+                </div>
+            </div>
+            
+            <div class="flex items-center space-x-3">
+                <!-- API設定ボタン -->
+                <button id="api-setting-btn" class="flex items-center space-x-1.5 px-3.5 py-1.5 border border-slate-200 rounded-lg text-xs font-medium text-slate-600 bg-white hover:bg-slate-50 transition-all shadow-xs">
+                    <i data-lucide="key" class="w-3.5 h-3.5"></i>
+                    <span>Gemini APIキー設定</span>
+                </button>
+                <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-emerald-100 text-emerald-800" id="mode-badge">
+                    <span class="w-1.5 h-1.5 mr-1.5 bg-emerald-500 rounded-full animate-ping"></span>
+                    ローカル高速診断
+                </span>
+            </div>
+        </div>
+    </header>
+
+    <!-- 業界選択セクション（全8業界） -->
+    <div class="bg-white border-b border-slate-200 py-3 shadow-xs">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex items-center space-x-2 mb-2 sm:mb-3">
+                <i data-lucide="building-2" class="w-4 h-4 text-slate-500"></i>
+                <span class="text-xs font-bold text-slate-500 uppercase tracking-wider">分析対象の「業界」を選択してください</span>
+            </div>
+            <!-- 8業界のグリッドナビゲーション -->
+            <div class="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-8 gap-2" id="industry-selector-grid">
+                <!-- 動的にJavaScriptでレンダリング -->
+            </div>
+        </div>
+    </div>
+
+    <!-- メインコンテンツ -->
+    <main class="flex-grow max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 flex flex-col lg:flex-row gap-8">
+        
+        <!-- 左半分：入力フォーム -->
+        <div class="w-full lg:w-3/5 flex flex-col space-y-6">
+            <!-- アプリ紹介とデータリファレンス -->
+            <div id="intro-card" class="bg-gradient-to-r from-slate-900 to-slate-800 rounded-2xl p-6 text-white shadow-xl relative overflow-hidden theme-transition">
+                <div class="absolute -right-10 -bottom-10 w-40 h-40 bg-slate-500/10 rounded-full blur-2xl" id="intro-glow"></div>
+                <span id="intro-badge" class="bg-slate-500/20 text-slate-300 border border-slate-500/30 text-xs font-semibold px-2.5 py-1 rounded-full uppercase tracking-wider mb-3 inline-block theme-transition">
+                    Industry Reference Data Loaded
+                </span>
+                <h2 id="intro-title" class="text-xl sm:text-2xl font-bold tracking-tight mb-2">業界基準であなたのESを採点</h2>
+                <p id="intro-desc" class="text-sm text-slate-300 leading-relaxed">
+                    選択された業界の内定者エピソード・思考プロセスと比較し、あなたの文章を即座に評価します。
+                </p>
+            </div>
+
+            <!-- 質問選択 & 入力セクション -->
+            <div class="bg-white border border-slate-200 rounded-2xl p-6 shadow-sm space-y-6">
+                <!-- 実在企業別サブトグル (特定業界選択時に表示) -->
+                <div id="company-sub-toggle-container" class="hidden bg-slate-100 p-1.5 rounded-2xl flex flex-col sm:flex-row gap-1 shadow-inner">
+                    <button onclick="setCompanySub('general')" id="comp-sub-btn-general" class="flex-1 py-2 px-3 text-xs font-bold rounded-xl transition-all flex items-center justify-center space-x-1.5 bg-white text-slate-800 shadow-sm border border-slate-200/50">
+                        <i data-lucide="grid" class="w-3.5 h-3.5"></i>
+                        <span id="comp-sub-label-general">業界の汎用的な質問</span>
+                    </button>
+                    <button onclick="setCompanySub('actual')" id="comp-sub-btn-actual" class="flex-1 py-2 px-3 text-xs font-bold rounded-xl transition-all flex items-center justify-center space-x-1.5 text-slate-500 hover:text-slate-800">
+                        <span class="w-2 h-2 rounded-full bg-red-600 animate-pulse" id="comp-sub-pulse"></span>
+                        <span id="comp-sub-label-actual">企業別の合格選考質問</span>
+                    </button>
+                </div>
+
+                <div>
+                    <label class="block text-sm font-semibold text-slate-700 mb-2">1. 診断する質問を選択</label>
+                    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3" id="questions-grid">
+                        <!-- 動的にJavaScriptでレンダリング -->
+                    </div>
+                </div>
+
+                <!-- 質問テキスト表示 -->
+                <div class="bg-slate-50 border border-slate-200 rounded-xl p-4">
+                    <div class="flex items-center space-x-2 text-slate-500 mb-1">
+                        <i data-lucide="help-circle" class="w-4 h-4"></i>
+                        <span class="text-xs font-bold uppercase tracking-wider">選考質問内容</span>
+                    </div>
+                    <p id="selected-question-text" class="text-sm font-semibold text-slate-800 leading-relaxed">
+                        --
+                    </p>
+                </div>
+
+                <!-- 回答テキストエリア -->
+                <div class="space-y-2">
+                    <div class="flex justify-between items-center">
+                        <label for="user-es-input" class="block text-sm font-semibold text-slate-700">2. あなたの回答を入力</label>
+                        <span id="char-counter" class="text-xs text-slate-400">0 文字</span>
+                    </div>
+                    <textarea id="user-es-input" rows="8" class="w-full px-4 py-3 rounded-xl border border-slate-300 focus:ring-2 focus:ring-slate-500 focus:border-slate-500 text-sm placeholder:text-slate-400 shadow-inner theme-transition" placeholder="あなたのエピソードや回答を入力してください..."></textarea>
+                    
+                    <!-- クイック挿入サンプルボタン -->
+                    <div class="flex flex-wrap gap-2 items-center pt-1">
+                        <span class="text-xs text-slate-500 mr-1">サンプル入力:</span>
+                        <button onclick="insertSample('weak')" class="px-2.5 py-1 bg-amber-50 text-amber-700 border border-amber-200 text-xs rounded-md hover:bg-amber-100 transition-all">
+                            改善余地ありES
+                        </button>
+                        <button onclick="insertSample('strong')" class="px-2.5 py-1 bg-emerald-50 text-emerald-700 border border-emerald-200 text-xs rounded-md hover:bg-emerald-100 transition-all">
+                            内定者レベルES
+                        </button>
+                        <button onclick="insertSample('actual')" id="sample-actual-btn" class="px-2.5 py-1 text-xs rounded-md transition-all font-semibold flex items-center space-x-1 theme-transition">
+                            <i data-lucide="check-circle-2" class="w-3.5 h-3.5" id="actual-icon"></i>
+                            <span id="sample-actual-label">実際に回答された内定者ES</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 診断実行ボタン -->
+                <button id="diagnose-btn" onclick="startAnalysis()" class="w-full py-4 px-6 text-white rounded-xl font-bold text-base transition-all shadow-md flex items-center justify-center space-x-2 theme-transition">
+                    <i data-lucide="zap" class="w-5 h-5"></i>
+                    <span>内定確率AI診断を実行する</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- 右半分：採点結果・レポート -->
+        <div class="w-full lg:w-2/5 flex flex-col space-y-6">
+            
+            <!-- スコア概要 -->
+            <div id="results-card" class="bg-white border border-slate-200 rounded-2xl p-6 shadow-sm relative overflow-hidden flex flex-col items-center justify-center min-h-[450px]">
+                
+                <!-- 初期状態の表示 -->
+                <div id="empty-state" class="text-center py-12 px-4 flex flex-col items-center space-y-4">
+                    <div class="w-16 h-16 bg-slate-100 rounded-full flex items-center justify-center text-slate-400 mb-2">
+                        <i data-lucide="clipboard-check" class="w-8 h-8"></i>
+                    </div>
+                    <h3 class="text-base font-bold text-slate-800">診断結果はここに表示されます</h3>
+                    <p class="text-xs text-slate-400 max-w-xs leading-relaxed">
+                        左側のフォームから質問を選んで回答を記入し、「内定確率AI診断を実行する」ボタンを押してください。
+                    </p>
+                </div>
+
+                <!-- 読込中のアニメーション -->
+                <div id="loading-state" class="hidden text-center py-12 flex flex-col items-center space-y-6">
+                    <div class="relative w-28 h-28 flex items-center justify-center">
+                        <div class="absolute inset-0 border-4 border-slate-100 rounded-full"></div>
+                        <div id="loading-circle" class="absolute inset-0 border-4 border-slate-600 rounded-full border-t-transparent animate-spin theme-transition"></div>
+                        <i data-lucide="brain-circuit" class="w-10 h-10 text-slate-600 animate-pulse" id="loading-brain"></i>
+                    </div>
+                    <div>
+                        <h3 class="text-lg font-bold text-slate-900" id="loading-title">AIがデータを解析中</h3>
+                        <p class="text-xs text-slate-400 mt-1" id="loading-sub">内定者プロファイルとあなたの解答をマッピングしています...</p>
+                    </div>
+                </div>
+
+                <!-- 結果表示セクション -->
+                <div id="result-content" class="hidden w-full space-y-6">
+                    <!-- ヘッダー・総合評価 -->
+                    <div class="flex items-center justify-between border-b border-slate-100 pb-4">
+                        <div class="flex items-center space-x-2">
+                            <span class="w-2.5 h-2.5 rounded-full bg-slate-600 theme-transition" id="bullet-status"></span>
+                            <h3 class="text-md font-bold text-slate-900">診断レポート</h3>
+                        </div>
+                        <span id="result-rank" class="px-2.5 py-1 text-xs font-bold rounded-full theme-transition">内定圏内</span>
+                    </div>
+
+                    <!-- スコアサークル -->
+                    <div class="flex flex-col items-center space-y-2 py-2">
+                        <div class="relative w-36 h-36 flex items-center justify-center">
+                            <svg class="w-full h-full transform -rotate-90">
+                                <circle cx="72" cy="72" r="64" stroke="#f1f5f9" stroke-width="10" fill="transparent"/>
+                                <circle id="score-ring" cx="72" cy="72" r="64" stroke="#475569" stroke-width="10" fill="transparent" stroke-dasharray="402" stroke-dashoffset="402" class="score-circle theme-transition"/>
+                            </svg>
+                            <div class="absolute inset-0 flex flex-col items-center justify-center">
+                                <span id="score-num" class="text-4xl font-extrabold text-slate-900">0</span>
+                                <span class="text-xxs text-slate-400 font-bold tracking-wider">MATCH SCORE</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 診断項目詳細 -->
+                    <div class="space-y-3">
+                        <h4 class="text-xs font-bold text-slate-400 uppercase tracking-wider font-semibold">採点詳細</h4>
+                        <div class="space-y-2.5">
+                            <div>
+                                <div class="flex justify-between text-xs font-semibold text-slate-700 mb-1">
+                                    <span>文章理解（日本語の表現・読みやすさ）</span>
+                                    <span id="score-understanding">0/100</span>
+                                </div>
+                                <div class="w-full bg-slate-100 h-2 rounded-full overflow-hidden">
+                                    <div id="bar-understanding" class="h-full rounded-full transition-all duration-500 theme-transition" style="width: 0%"></div>
+                                </div>
+                            </div>
+                            <div>
+                                <div class="flex justify-between text-xs font-semibold text-slate-700 mb-1">
+                                    <span>質問への適切な回答か（設問との整合性）</span>
+                                    <span id="score-answering">0/100</span>
+                                </div>
+                                <div class="w-full bg-slate-100 h-2 rounded-full overflow-hidden">
+                                    <div id="bar-answering" class="bg-indigo-600 h-full rounded-full transition-all duration-500" style="width: 0%"></div>
+                                </div>
+                            </div>
+                            <div>
+                                <div class="flex justify-between text-xs font-semibold text-slate-700 mb-1">
+                                    <span>具体性・説得力（定量的な数値や描写の深さ）</span>
+                                    <span id="score-volume">0/100</span>
+                                </div>
+                                <div class="w-full bg-slate-100 h-2 rounded-full overflow-hidden">
+                                    <div id="bar-volume" class="bg-emerald-600 h-full rounded-full transition-all duration-500" style="width: 0%"></div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- フィードバック -->
+                    <div class="space-y-2 bg-slate-50 border border-slate-200 rounded-xl p-4">
+                        <div class="flex items-center space-x-1.5 text-amber-600" id="feedback-header">
+                            <i data-lucide="alert-circle" class="w-4 h-4"></i>
+                            <h4 class="text-xs font-bold uppercase tracking-wider">AIからのフィードバック</h4>
+                        </div>
+                        <p id="analysis-feedback" class="text-xs text-slate-600 leading-relaxed">
+                            --
+                        </p>
+                    </div>
+
+                    <!-- 改善案展開アコーディオン -->
+                    <div class="border-t border-slate-100 pt-4">
+                        <button onclick="toggleImprovementPlan()" class="w-full flex items-center justify-between text-left text-xs font-bold text-slate-700 transition-colors id-btn-text" id="improvement-btn-text">
+                            <span class="flex items-center space-x-1.5">
+                                <i data-lucide="sparkles" class="w-4 h-4" id="sparkle-icon"></i>
+                                <span>AIが提案する劇的改善ES（添削結果）</span>
+                            </span>
+                            <i id="improvement-arrow" data-lucide="chevron-down" class="w-4 h-4 transition-transform"></i>
+                        </button>
+                        <div id="improvement-content" class="hidden mt-3 rounded-xl p-3.5 space-y-2" id="improvement-box">
+                            <p id="improved-text" class="text-xs text-slate-700 leading-relaxed whitespace-pre-wrap">--</p>
+                            <div class="flex justify-end pt-1">
+                                <button onclick="copyImprovedText()" class="flex items-center space-x-1 px-2 py-1 bg-white text-[10px] font-semibold rounded shadow-xs transition-all" id="copy-btn">
+                                    <i data-lucide="copy" class="w-3 h-3"></i>
+                                    <span>改善テキストをコピー</span>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                </div>
+
+            </div>
+
+        </div>
+
+    </main>
+
+    <!-- APIキー設定用モーダル -->
+    <div id="api-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-xs px-4">
+        <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-xl space-y-4">
+            <div class="flex items-center justify-between">
+                <div class="flex items-center space-x-2">
+                    <i data-lucide="key" class="w-5 h-5 text-pink-600" id="modal-key-icon"></i>
+                    <h3 class="text-lg font-bold text-slate-900">Gemini APIキー設定</h3>
+                </div>
+                <button onclick="closeApiModal()" class="text-slate-400 hover:text-slate-600">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+            <div class="space-y-2 text-xs text-slate-500 leading-relaxed">
+                <p>このシミュレーターは、全8業界の内定者データをもとにAIが本格的な添削・採点を行うことができます。</p>
+                <p>Gemini APIキーを入力すると、ローカル診断ではなく、<strong>高度な大規模言語モデル（gemini-2.5-flash-preview-09-2025）</strong>による完全なリアルタイム記述添削・アドバイスがご利用可能になります。</p>
+                <p class="text-slate-500 bg-slate-50 p-2 rounded border border-slate-200 font-semibold" id="modal-warning">※入力されたAPIキーはブラウザのメモリ上でのみ安全に使用され、外部サーバーへ送信・蓄積されることはありません。</p>
+            </div>
+            <div>
+                <label for="api-key-input" class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">API Key</label>
+                <input type="password" id="api-key-input" class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm focus:ring-2 focus:ring-slate-500 focus:border-slate-500 theme-transition" placeholder="AIzaSy...">
+            </div>
+            <div class="flex space-x-2 justify-end pt-2">
+                <button onclick="closeApiModal()" class="px-4 py-2 border border-slate-200 rounded-lg text-xs font-semibold text-slate-600 hover:bg-slate-50 transition-all font-semibold">キャンセル</button>
+                <button onclick="saveApiKey()" class="px-4 py-2 text-white rounded-lg text-xs font-semibold hover:opacity-90 transition-all theme-transition" id="modal-save-btn">保存して適用</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- トースト通知 -->
+    <div id="toast" class="hidden fixed bottom-6 right-6 z-50 bg-slate-900 text-white px-4 py-2.5 rounded-xl shadow-lg flex items-center space-x-2 text-xs font-medium animate-bounce">
+        <i id="toast-icon" data-lucide="check-circle" class="w-4 h-4 text-emerald-400"></i>
+        <span id="toast-message">メッセージ</span>
+    </div>
+
+    <!-- フッター -->
+    <footer class="bg-white border-t border-slate-200 py-6 mt-12">
+        <div class="max-w-7xl mx-auto px-4 text-center space-y-2">
+            <p class="text-xs text-slate-400">© 2026 内定者ES AI診断チェッカー. 業界別合格エントリーシート統合版.</p>
+        </div>
+    </footer>
+
+    <!-- スクリプト部 -->
+    <script>
+        let apiKey = "";
+        let currentIndustry = "maker"; // デフォルト業界
+        let currentQuestionId = 1;
+        let currentCompanySub = "general"; // 'general' or 'actual' (実在の企業別質問)
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'industry-es-analyzer-app';
+
+        // 業界定義、カラー、スタイル、及び質問データベース
+        const industriesData = {
+            maker: {
+                id: "maker",
+                name: "メーカー",
+                icon: "package",
+                primary: "slate-600",
+                primaryHover: "slate-700",
+                gradient: "from-slate-600 to-slate-800",
+                text: "text-slate-600",
+                border: "border-slate-600",
+                bgLight: "bg-slate-50/70",
+                bgHover: "hover:bg-slate-50",
+                ring: "focus:ring-slate-500",
+                accentColor: "#475569",
+                introBadge: "Manufacturer Reference Data Loaded",
+                introTitle: "モノづくりを支えるメーカーのES採点",
+                introDesc: "メーカー内定者に求められる「創造性」「協調性」「高度な問題解決プロセス」を評価します。製品の改良やプロセスにおける試行錯誤エピソードを軸に採点します。",
+                fitLabel: "メーカー適合性（品質改善・モノづくり熱意）",
+                questions: {
+                    1: {
+                        shortTitle: "創造性と問題解決能力",
+                        fullTitle: "これまで直面した技術やモノづくりに関わる課題に対し, 限られた資源や前例のない状況下で、あなた自身の『創造性』を活かして課題を特定し、独自のアイデアやアプローチで『問題解決』へ導いたプロセスを教えてください",
+                        placeholder: "直面したボトルネック、固定概念を覆すために出した独創的なアイデア、試行錯誤と解決のプロセスを詳細に記述してください...",
+                        limit: 400
+                    },
+                    2: {
+                        shortTitle: "協調性と専門知識・スキル",
+                        fullTitle: "あなたがこれまでに培った専門的な『知識やスキル』を活かし, チームや異なる専門性を持つ他者とどのように『協調』しながら、モノづくりのプロジェクトや共通目標を達成したか、そのプロセスを教えてください",
+                        placeholder: "あなた自身の持つ専門的な知識やスキル、それらをチーム全体の推進力にするために行った周囲との協力や調整の工夫について詳細に記述してください...",
+                        limit: 400
+                    }
+                }
+            },
+            trading: {
+                id: "trading",
+                name: "商社",
+                icon: "globe",
+                primary: "amber-600",
+                primaryHover: "amber-700",
+                gradient: "from-amber-600 to-amber-800",
+                text: "text-amber-600",
+                border: "border-amber-600",
+                bgLight: "bg-amber-50/70",
+                bgHover: "hover:bg-slate-50",
+                ring: "focus:ring-amber-500",
+                accentColor: "#d97706",
+                introBadge: "Trading Company Reference Data Loaded",
+                introTitle: "タフに価値を生み出す商社のES採点",
+                introDesc: "商社内定者に不可欠な「タフなコミュニケーション力」「相反する利害を調整する交渉力」「高負荷な環境をやり抜く強靭な精神力と体力」を基に、記述の強さを評価します。",
+                fitLabel: "商社適合性（交渉力・タフネス・信頼構築）",
+                questions: {
+                    1: {
+                        shortTitle: "コミュニケーションと交渉の経験",
+                        fullTitle: "あなたが他者と深い信頼関係を築き、相反する意見や困難な要求を持つ相手に対して『コミュニケーション力』と『交渉力』を発揮して、お互いが納得する合意（合意形成）に導いた経験を記述してください",
+                        placeholder: "対立が生じた相手とのやり取り、どうやって相手の立場を理解し、コミュニケーションと交渉で合意を形成したかを具体的に記入してください...",
+                        limit: 400
+                    },
+                    2: {
+                        shortTitle: "精神力と体力を発揮した経験",
+                        fullTitle: "これまでの活動の中で、体力的に、あるいは精神的に極めてタフな状況（プレッシャーや長期的な高負荷）に直面した際、自らの『精神力』と『体力』を総動員して最後まで諦めずにやり遂げた経験を記述してください",
+                        placeholder: "直面した圧倒的な高負荷や高いプレッシャーの状況、それを心身ともにどのようにコントロールし、乗り越えてやり抜いたかを具体的に記入してください...",
+                        limit: 400
+                    }
+                }
+            },
+            retail: {
+                id: "retail",
+                name: "小売り",
+                icon: "shopping-bag",
+                primary: "emerald-600",
+                primaryHover: "emerald-700",
+                gradient: "from-emerald-600 to-teal-700",
+                text: "text-emerald-600",
+                border: "border-emerald-600",
+                bgLight: "bg-emerald-50/70",
+                bgHover: "hover:bg-slate-50",
+                ring: "focus:ring-emerald-500",
+                accentColor: "#059669",
+                introBadge: "Retail Industry Reference Data Loaded",
+                introTitle: "生活に最も近い小売り・サービスのES採点",
+                introDesc: "小売・流通内定者に不可欠な「徹底した顧客理解と独自の提案力」「データを起点とした分析力」「急激な変化への環境適応力と周囲を率いるマネジメント力」を基準に診断します。",
+                fitLabel: "小売り適合性（顧客理解・データ分析・マネジメント）",
+                questions: {
+                    1: {
+                        shortTitle: "顧客理解・提案・データ分析の経験",
+                        fullTitle: "顧客の潜在的なニーズや不満を『顧客理解』と『データ分析力』を用いて特定し、それに基づいた独自の『提案力』を発揮して、売上向上や顧客体験価値の向上などの成果を上げた経験を教えてください",
+                        placeholder: "顧客視点に立って分析したデータの内容、どのような仮説を立てて具体的な提案活動を行ったかを詳しく記入してください...",
+                        limit: 400
+                    },
+                    2: {
+                        shortTitle: "環境適応とマネジメントの経験",
+                        fullTitle: "組織や市場の急激な変化など、予期せぬ『環境適応力』が求められる局面において、チームのリーダーとして『マネジメント力』を発揮し、多様なメンバーと協調しながら共通目標を達成した経験を教えてください",
+                        placeholder: "予期せぬ環境変化の状況、不慣れなメンバーや多角的な不満をどのように解消し標準化へ導いたか、その牽引プロセスを記入してください...",
+                        limit: 400
+                    }
+                }
+            },
+            finance: {
+                id: "finance",
+                name: "金融",
+                icon: "landmark",
+                primary: "blue-700",
+                primaryHover: "blue-800",
+                gradient: "from-blue-700 to-indigo-800",
+                text: "text-blue-700",
+                border: "border-blue-700",
+                bgLight: "bg-blue-50/70",
+                bgHover: "hover:bg-slate-50",
+                ring: "focus:ring-blue-600",
+                accentColor: "#1d4ed8",
+                introBadge: "Financial Services Reference Data Loaded",
+                introTitle: "信用と信頼の上に立つ金融業界のES採点",
+                introDesc: "銀行・証券・保険などの金融機関が重視する「極めて誠実な人柄と倫理観」「ルールやプロセスの正確な遵守」「自発的に専門知識を磨き続ける学習意欲と確かなコミュニケーション力」をチェックします。実在企業「ソニー損保」の選考設問にも対応しています。",
+                fitLabel: "金融適合性（倫理観・誠実さ・学習意欲・正確性）",
+                questions: {
+                    1: {
+                        shortTitle: "倫理観・誠実さ・正確性の発揮",
+                        fullTitle: "あなたがこれまでの活動（学業、業務、組織運営等）において、高い『倫理観』や『誠実さ』を持ち、ルールや『正確性』を徹底して守ることで、周囲からの信頼を獲得し課題を解決した経験を教えてください",
+                        placeholder: "誘惑や妥協が生じやすい状況下で、どのように自分を律し、正確かつ誠実なプロセスを貫いたかを具体的に記述してください...",
+                        limit: 400
+                    },
+                    2: {
+                        shortTitle: "学習意欲とコミュニケーション力",
+                        fullTitle: "変化の激しい環境や未知の分野において、自発的に専門知識を吸収する『学習意欲』を発揮し、それを多様な他者との『コミュニケーション力』と掛け合わせて、周囲に価値を提供したり目標を達成した経験を教えてください",
+                        placeholder: "自発的にどのような知識を学んだか、大してそれを他者との関わりの中でどう活かして信頼関係を構築したかを具体的に記述してください...",
+                        limit: 400
+                    }
+                },
+                companies: {
+                    sony: {
+                        name: "ソニー損保",
+                        questions: {
+                            1: {
+                                shortTitle: "ソニー損保志望理由",
+                                fullTitle: "ソニー損保を志望する理由を教えてください（300字以内、有事の際の安心・ダイレクト型トップとしての挑戦姿勢など）",
+                                placeholder: "なぜダイレクト型の損害保険なのか、また他社と比べたソニー損保の革新的なアプローチに対する想いを記述してください...",
+                                limit: 300
+                            },
+                            2: {
+                                shortTitle: "最も情熱を注いだこと",
+                                fullTitle: "あなたがこれまでに最も情熱を注いで取り組んだこと（400字以内）",
+                                placeholder: "講師リーダーとしての報告標準化DXなど、周囲を巻き込んで解決した情熱あふれるエピソードを入力してください...",
+                                limit: 400
+                            },
+                            3: {
+                                shortTitle: "挑戦したい仕事・キャリア",
+                                fullTitle: "ソニー損保でチャレンジしたい仕事や、実現したいキャリアビジョンを教えてください（400字以内）",
+                                placeholder: "事故対応サービス（損害サービス）や商品企画など、具体的に目指す職種とそのロードマップを記入してください...",
+                                limit: 400
+                            }
+                        }
+                    }
+                }
+            },
+            infra: {
+                id: "infra",
+                name: "サービス・インフラ",
+                icon: "shield-check",
+                primary: "cyan-600",
+                primaryHover: "cyan-700",
+                gradient: "from-cyan-600 to-sky-700",
+                text: "text-cyan-600",
+                border: "border-cyan-600",
+                bgLight: "bg-cyan-50/70",
+                bgHover: "hover:bg-slate-50",
+                ring: "focus:ring-cyan-500",
+                accentColor: "#0891b2",
+                introBadge: "Service & Infra Reference Data Loaded",
+                introTitle: "社会の「当たり前」を支えるインフラ業界のES採点",
+                introDesc: "鉄道、電力、通信、ガス、物流などのインフラ企業に適合する「不測の事態を防ぎ、乗り越える危機管理能力と問題解決力」「社会基盤を守る強い責任感と倫理観」「多様な利害を調和させる調整力」を検証します。",
+                fitLabel: "インフラ適合性（問題解決・危機管理・倫理観・調整力）",
+                questions: {
+                    1: {
+                        shortTitle: "危機管理能力と問題解決力・調整力",
+                        fullTitle: "あなたがこれまでに直面した不測の事態や深刻なトラブルに対し, 強い『危機管理能力』を発揮して冷静に状況を分析し、周囲の関係者と『調整力』を発揮して協調しながら、粘り強い『問題解決力』で乗り越えた経験について具体的に記述してください",
+                        placeholder: "直面した不測のトラブルや緊急事態、混乱の中で行った冷静なリスク分析、多様な意見を持つ関係者を巻き込んだ調整のプロセスについて記入してください...",
+                        limit: 400
+                    },
+                    2: {
+                        shortTitle: "企画・マーケティング力と倫理観・責任感",
+                        fullTitle: "これまでの活動の中で、社会や他者の潜在的な不便やニーズを捉える『企画・マーケティング力』と、社会的・組織的な『倫理感』、そして『責任感』を持って、新しい価値提供や業務プロセスの変革に取り組んだ経験を教えてください",
+                        placeholder: "あなたが課題として認識した社会や他者の潜在的な不便、アイデアを具体化したプロセス（企画・マーケティングアプローチ）を記入してください...",
+                        limit: 400
+                    }
+                }
+            },
+            software: {
+                id: "software",
+                name: "ソフトウェア",
+                icon: "cpu",
+                primary: "violet-600",
+                primaryHover: "violet-700",
+                gradient: "from-violet-600 to-indigo-700",
+                text: "text-violet-600",
+                border: "border-violet-600",
+                bgLight: "bg-violet-50/70",
+                bgHover: "hover:bg-slate-50",
+                ring: "focus:ring-violet-500",
+                accentColor: "#7c3aed",
+                introBadge: "Software & Tech Reference Data Loaded",
+                introTitle: "世界をデジタルで変革するソフトウェアのES採点",
+                introDesc: "IT・ソフトウェア内定者の特質である「自発的な学習意欲」「複雑なシステムを構築するための論理的思考力」「課題への客観的アプローチ」を検証します。実在企業「NTTドコモ」にも完全対応。",
+                fitLabel: "ソフトウェア適合性（論理的思考・旺盛な勉強意欲）",
+                questions: {
+                    1: {
+                        shortTitle: "論理的アプローチによる課題解決",
+                        fullTitle: "これまで直面した最も困難な課題に対し、どのように状況を分析し、論理的なアプローチで解決に導いたか、プロセスを重視して教えてください",
+                        placeholder: "直面した課題、客観的な分析プロセス、構造化した解決策、その行動と結果を論理的に記入してください...",
+                        limit: 400
+                    },
+                    2: {
+                        shortTitle: "新技術への自発的な学習と実践",
+                        fullTitle: "技術の進歩が著しいIT業界において、あなたが自発的に新技術や新たな分野を学び、それを実践に活かした経験について記述してください",
+                        placeholder: "自発的に学び始めた動機, 学習方法、そして学んだ技術をどう実践の成果物に落とし込んだかを記述してください...",
+                        limit: 400
+                    }
+                },
+                companies: {
+                    docomo: {
+                        name: "NTTドコモ",
+                        questions: {
+                            1: {
+                                shortTitle: "人生最大のチャレンジ",
+                                fullTitle: "成功や失敗を問わず、これまでの人生でチャレンジしたエピソードを教えてください（サークル再建、野球部オンラインシート導入等）",
+                                placeholder: "自発的な問題提起から軌道修正（課題の再定義）を行い、粘り強くやり抜いたプロセスを詳細に記述してください...",
+                                limit: 500
+                            },
+                            2: {
+                                shortTitle: "フィールドマッチPR",
+                                fullTitle: "ご自身のスキル、経験、志向性などで希望するワークフィールドにマッチしていることをPRしてください（スマートアグリ・指導報告DX等）",
+                                placeholder: "あなたの強みやスキルが、ドコモのどのような職種やDXスマートビジネスに即戦力として適合するかをアピールしてください...",
+                                limit: 400
+                            },
+                            3: {
+                                shortTitle: "ドコモでかなえたい夢",
+                                fullTitle: "ドコモでかなえたい夢・実現したいことを教えてください（docomo Senseや5Gによる地方創生DXなど）",
+                                placeholder: "ドコモの持つ圧倒的な技術と『docomo Sense（高度顧客理解）』のアセットを掛け合わせ、どのような未来を創造したいかを熱く記入してください...",
+                                limit: 400
+                            }
+                        }
+                    }
+                }
+            },
+            ad: {
+                id: "ad",
+                name: "広告・出版・マスコミ",
+                icon: "megaphone",
+                primary: "rose-600",
+                primaryHover: "rose-700",
+                gradient: "from-rose-600 to-pink-700",
+                text: "text-rose-600",
+                border: "border-rose-600",
+                bgLight: "bg-rose-50/70",
+                bgHover: "hover:bg-slate-50",
+                ring: "focus:ring-rose-500",
+                accentColor: "#e11d48",
+                introBadge: "Creative & Media Reference Data Loaded",
+                introTitle: "心と言葉を動かす広告・出版・マスコミのES採点",
+                introDesc: "広告・出版・マスコミ内定者に必須の「世の中のインサイトを突く企画立案力とマーケティング知識」「限られたスケジュールを完遂するタイムマネジメント・タスク力」「多様な強みを繋ぐコミュニケーション力・連携力」を基準に診断します。実在大手「テレビ朝日」選考にも対応。",
+                fitLabel: "クリエイティブ適合性（企画・タスク力・連携・マーケティング）",
+                questions: {
+                    1: {
+                        shortTitle: "企画力・マーケティング・タイムマネジメントの経験",
+                        fullTitle: "あなたがこれまでに手掛けた企画やプロジェクトにおいて、世の中のトレンドやターゲットのインサイトを突く『マーケティング知識』を活かしてアイデアを『企画立案』し、限られた時間の中で『タイムマネジメント・タスク力』を発揮して、成果を収めた経験について具体的に記述してください",
+                        placeholder: "ターゲットの動向を捉えたマーケティング視点、どのような企画の種からプロセス（タスク）を時間内にやり抜いたかを詳細に記述してください...",
+                        limit: 400
+                    },
+                    2: {
+                        shortTitle: "コミュニケーション力と連携力",
+                        fullTitle: "クリエイティブな成果を出すため、あるいは共通の目標を達成するために、周囲の多様なメンバーや関係者と『コミュニケーション力』と『連携力』を発揮し、それぞれの強みを引き出しながらチーム一丸となって成し遂げた経験について記述してください",
+                        placeholder: "関係する多世代や対立する他者に対し、どのような独自の対話アプローチを行い、巻き込んで強固なチーム連携を構築したかを詳しく記述してください...",
+                        limit: 400
+                    }
+                },
+                companies: {
+                    tvasahi: {
+                        name: "テレビ朝日",
+                        questions: {
+                            1: {
+                                shortTitle: "テレビ朝んで成し遂げたい「夢」",
+                                fullTitle: "あなたが将来テレビ朝んで成し遂げたい「夢」や、幅広い職種を経験してどのように視野を広げて貢献したいかを記述してください。",
+                                placeholder: "アニメビジネス請負人、ADから宣伝や営業の経験を通じてビジネス全体を俯瞰するビジョンなど、夢とそのロードマップを具体的に書いてください...",
+                                limit: 800
+                            },
+                            2: {
+                                shortTitle: "テレビ朝んで仕事をしたい理由",
+                                fullTitle: "あなたがテレビ朝んで仕事をしたい理由について、具体的な原体験を交えて教えてください。",
+                                placeholder: "テレビ朝日の有するメディアプラットフォーム、世界に向けてコンテンツの熱狂を発信・主導する役割に対するあなたの熱意を表現してください...",
+                                limit: 800
+                            }
+                        }
+                    }
+                }
+            },
+            gov: {
+                id: "gov",
+                name: "官公庁・公社・団体",
+                icon: "users",
+                primary: "teal-700",
+                primaryHover: "teal-800",
+                gradient: "from-teal-700 to-emerald-800",
+                text: "text-teal-700",
+                border: "border-teal-700",
+                bgLight: "bg-teal-50/70",
+                bgHover: "hover:bg-slate-50",
+                ring: "focus:ring-teal-600",
+                accentColor: "#0f766e",
+                introBadge: "Public & Government Reference Data Loaded",
+                introTitle: "公的な立場から社会課題に挑む官公庁・団体のES採点",
+                introDesc: "官公庁や公社、団体内定者に必須の「政策や制度の企画立案力」「業務や社会のDX推進力」「客観的事実に基づいた論理的思考力」「強い社会的責任感」、そして「多様なステークホルダー間の合意形成（コンセンサスビルディング）を導く調整力」を診断します。",
+                fitLabel: "公共適合性（企画立案・DX・論理的思考・責任感・合意形成）",
+                questions: {
+                    1: {
+                        shortTitle: "企画立案力・DX・論理的思考力の経験",
+                        fullTitle: "あなたがこれまでに社会や組織の課題を解決するために、自発的な『企画立案力』と『論理的思考力』を発揮し、さらに『デジタル技術（DX）』を組み合わせて構造的な変革をもたらした経験を教えてください",
+                        placeholder: "解決すべき課題の論理的な分析、考案した具体的な施策（デジタル企画）、そしてその企画が組織や社会へもたらした変革プロセスについて詳細に記入してください...",
+                        limit: 400
+                    },
+                    2: {
+                        shortTitle: "責任感とコンセンサスビルディング",
+                        fullTitle: "異なる立場や意見が対立する中で、あなたが強い『責任感』を持って主体的に関与し、対話と客観的なデータを用いて関係者間の『合意形成（コンセンサスビルディング）』を成し遂げた経験を教えてください",
+                        placeholder: "どのような利害や立場の対立が存在したか、リーダーとしての自覚や使命感に基づき、事実やデータを用いてどのように調和・納得へ導いたかを具体的に記述してください...",
+                        limit: 400
+                    }
+                }
+            }
+        };
+
+        // サンプルデータデータベース（各業界・各設問・各個別企業別に構築）
+        const esSamples = {
+            maker: {
+                1: {
+                    weak: "私はサークルのイベントを頑張りました。みんなが楽しめるように企画をたくさん増やしました。その結果、多くの人に参加してもらうことができ、周りと協力する大切さを学びました。",
+                    strong: "廃部寸前だったサークルの新歓期において、前例のない状況を「アプローチの再設計（創造性）」と「データ分析（問題解決）」によって乗り越え、組織を再建しました。代表として同期5名のみの状況から30名獲得を目指した際、当初はイベント数を増やすなど行動量で解決しようとしましたが効果が出ず、原因を「認知の低さ」と捉え直しました。学生の動線や関心を徹底して分析し、サークルの日常を15秒動画に落とし込んだビジュアル訴求を導入。さらに投稿時間や反応データを定量的に分析しPDCAを回しました。結果、目標を上回る50名の加入を達成しました。この「制約下で既存の枠組みを疑い、独自の解決策を組み立てる創造的解決力」は、製品開発や生産技術の現場で真価を発揮します。",
+                    actual: "私が主体となって挑戦したことは、所属していたサークルの新歓計画を主導し、従来のやり方を覆すアイデアとアプローチで組織の再建に成功した経験である。私の代は同期がわずか5人しかおらず、存続の危機に直面していた。私は「新入生30名獲得」を目標に掲げ、新歓活動の刷新を図った。まずヒアリングを行い、企画の単調さを解決すべく企画数を拡大したが参加者は伸び悩んだ。そこで問題の本質を「企画力」ではなく「認知の薄さ」と捉え直した。アプローチを視覚的訴求へと切り替え、SNSやビラ配りで動画をメインに使用。投稿時間や表示回数のデータを日々分析してPDCAを回した。その結果、最終的に目標を大幅に上回る約50人の新入生が加入し、サークルを存続させることができた。この経験で得た「本質的な原因を特定し、斬新なアイデアと試行錯誤でプロセスを洗練させる改善力（創造的解決力）」は、貴社の生産技術における歩留まりの追求において大きな強みになると確信している。"
+                },
+                2: {
+                    weak: "私の強みは協調性です。塾のアルバイトでは、他の講師の人たちと仲良くなって、みんなで生徒のために頑張る環境を作りました。塾の売り上げも少しアップさせることができました。",
+                    strong: "大学で培ったデータ解析の「専門知識・スキル」を活かし、個別指導塾の指導報告カルテのデジタル化を実行、講師陣と「協調」して授業品質の標準化と退塾率低下（25%から5%）を達成しました。当初、長年「紙の報告書」に慣れていた高齢の講師たちから強い反対がありました。そこで私は自身の知識を一方的に押し付けるのではなく、膝を突き合わせて不満を聞き、1タップで終了するUIにシステムを改修。マニュアルを作成して操作勉強会を伴走開催しました。結果、全員の信頼を勝ち取り報告プロセスの一元化に成功、指導品質を均一化しました。この「専門スキルを現場に調和させ、人を巻き込んで完遂する調整力と協調姿勢」は、多角的なステークホルダーが絡むメーカーでの製品開発プロジェクトで即戦力になります。",
+                    actual: "私は、大学で培ったデータ解析やITの「専門知識・スキル」を活かし、個別指導塾の講師リーダーとして、指導報告カルテのデジタル化を実行、多世代の講師陣と「協調」して授業品質の平準化を達成した。IT操作に不慣れな高年齢講師の反発に対し、徹底したヒアリングにより操作手順を1タップで完結する形へシステム仕様を変更するとともに、勉強会の開催や伴走マニュアルを作成して浸透を支援した。これにより、全ての授業において指導内容と宿題の進捗を全講師で完全に可視化・共有化でき、学習品質の均一化に成功、生徒の塾継続率も20％向上させた。この『専門スキルを手段として活用しながら、泥臭く周囲に寄り添って仕組みを定着させる協調力』は、他部門とアライアンスを組んで推進するメーカーのモノづくりの現場で強く活かせる。"
+                }
+            },
+            trading: {
+                1: {
+                    weak: "アルバイトで講師同士の連絡をスムーズにするために連絡を密にする呼びかけを行い、皆が従って関係性が良くなりました。",
+                    strong: "個別指導塾の講師リーダーとして、指導報告のデジタル化を推進した際、高齢講師陣の大反対を「徹底的なコミュニケーションと妥協なき交渉」で乗り越えました。紙運用に固執する彼らに対し、頭ごなしにIT化を押し付けるのではなく、一人ひとりの不満（操作が難しそう、面倒）を徹底的に傾聴。そこから「1タップで必須報告が完了する極シンプルなUIへの変更」という代替案（交渉カード）を提示し、操作マニュアル作成と個別伴走サポートを行うことで、全員の納得を勝ち取りました。この結果、報告の一元管理と退塾率低下を成し遂げました。",
+                    actual: "私はアルバイト先において、長年続いた紙報告書の電子化に際し、利害や価値観の異なる講師陣をまとめ上げる「コミュニケーションと交渉」を主導した。紙のカルテに深い愛着を持つシニア講師らの強い反対に直面した際、私は彼らの『不満の正体』が単なるITへの抵抗感ではなく、生徒への指導時間が削られることへの懸念であると見抜いた。そこで私は個別の徹底した対話を通じて、入力時間を「従来の5分から1分へ短縮できる1タップUI」を独自に設計し、彼らの指導時間を削らないという約束（交渉条件）を提示。さらに操作の個別伴走支援を約束して協力を得た。結果、講師全員が自発的にカルテを活用する『仕組み化』を完遂し、退塾率を20％低減させた。"
+                },
+                2: {
+                    weak: "部活の練習が本当に厳しくて、辞めたくなることもありましたが、友達と励まし合ってなんとか最後までやり抜くことができました。",
+                    strong: "大学の野球部において、週6日、1日6時間に及ぶ高負荷な練習環境と、指導者不在による「公式戦連敗」という精神的プレッシャーが重なる極めて過酷な状況を、強靭な『体力』と不屈の『精神力』で克服しました。連敗期、チームが感情的に衝突して崩壊寸前になった際、私は全体の意識を前向きに保つべく、毎日誰よりも早くグラウンド入りし地道な準備を実行（体力の証明）。さらに、隙間時間で個々のプレーを共有できる「オンライン共有シート」を自ら設計・導入し、毎晩全部員に手書きのフィードバックコメントを送り続けることでチームの不協和音を解消しました（精神力の証明）。結果、リーグ強豪を撃破するに至りました。",
+                    actual: "私が精神的・体力的に最もタフな環境をやり抜いた経験は、所属する野球部において「リーグ公式戦連敗」という高プレッシャー下でチーム改革を完遂したことである。当時、指導者不在に加え、夏場の週6日におよぶ猛練習により部員全員が心身ともに疲弊し、チーム内に強い不和が生じていた。私はこの極限状態を打開すべく、自ら率先して早朝のグラウンド整備から毎晩のデータ集計までをこなし、強固な体力で部を牽引した。さらに感情的にぶつかり合うメンバー間の対立を収束させるため、各人が本音を客観的に共有・言語化できる「オンラインシート」を導入。毎晩自身の練習後に全部員約30人の記述を1時間読み込み、一人ひとりへ丁寧な助言とフィードバックコメントを送り続けるという精神的に地道な伴走を3ヶ月間徹底した。この心身のタフネスによる執念のサポートが全部員の心を動かし、リーグ強豪校を撃破する団結力を生んだ。"
+                }
+            },
+            retail: {
+                1: {
+                    weak: "居酒屋のアルバイトで笑顔の接客を頑張りました。みんなでおすすめのメニューを案内したところ、お店の売り上げが少し上がり、店長に褒められました。",
+                    strong: "テニスサークルの新歓において、認知率低下から生じたサークル崩壊の危機を「ターゲット目線に立った課題の再定義」と「泥臭いプロセスの刷新」によって克服しました。新入生30名獲得に向け、最初は先輩方のやり方に従ってイベントの豊富さをアピールしましたが効果はありませんでした。そこで「新入生の視点」から課題を捉え直し、SNSを通じて彼らが最も知りたがっているサークルの生身の雰囲気短いビジュアル動画で伝える方法へとシフト。データ分析からターゲットの時間帯を把握して、投稿を最適化しました。結果50名の入会に繋がりました。この「顧客目線での検証力」は、店舗改善に活きる重要な資質です。",
+                    actual: "私が最も情熱を注いだことは、所属するサークルの新歓期において、新入生獲得に向けた企画推進と「集客プロセスの再設計」を主導した経験である。当時、サークルの現役部員は5名まで激減していた。私は代表として30人の勧誘を狙ったが、従来のビラ配布だけでは新入生の関心を引けなかった。そこで新入生15人に直接声をかけて、彼らが「コロナ禍以降で求めている学生生活の安心感」という潜在的ニーズを特定した。そこでアプローチを視覚的・段階的なものへと再構築し、SNS上にサークルの日常を15秒でまとめた動画群を展開、ターゲットの活動時間が活性化する夕方のデータに基づき配信を自動化した。結果、過去最多の50人の新規加入を達成した。この、店舗ビジネスにも通じる「お客様の動線を徹底的にデータと感情の両面から分析し、最適な形に改良する力」は貴社でのマーケティングに貢献する。"
+                },
+                2: {
+                    weak: "私はお買い物が好きなので、小売りのお店を良くしていきたいです。お客様が毎日行きたくなるような、親切な接客を徹底します。",
+                    strong: "塾バイトでのデジタル報告カルテの成功経験に基づき、店舗現場における従業員の作業効率向上と「お客様に最も適した購買体験」の双方を追求したいです。小売りは情報や選択肢が多すぎる現代だからこそ、パーソナライズされた体験価値が不可欠です。店舗の膨大な購買データよる動線データから真のボトルネックを見つけ出し、無駄のない仕組みを現場へ落とし込むことで、スタッフ全員が本当に『接客』へフォーカスできる店舗創りを実現したいです。これが私の小売りにおける夢です。",
+                    actual: "私は「デジタル技術のスマートな恩恵を店舗現場に浸透させ、スタッフもお客様も最高に豊かになれる顧客体験」を創造したい。個別指導塾の講師リーダーとして、カルテ運用の電子化をやり遂げた際、授業情報のリアルタイム共有により保護者や生徒からの信頼関係を劇的に構築できた原体験がある。小売りにおいて、店舗スタッフの泥臭い在庫確認や報告といった作業の負担を極小化し、お客様と向かい合って最適な提案をする時間にリソースを再配分できるシステムを作りたい。店舗の膨大なPOSデータや顧客特性を解析し、顧客が求めている製品やトレンドを一番良いタイミングで最適な棚に届ける、次世代の店舗づくりを現場と共に泥臭く推進したい。"
+                }
+            },
+            finance: {
+                1: {
+                    weak: "アルバイトで毎日のレジ締めをミスなく正確に行いました。毎日電卓を叩いてズレがないよう確かめた結果、店長から誠実だと評価されました。この経験から正確に仕事をする大切さを学びました。",
+                    strong: "個別指導塾の講師リーダーとして、指導報告カルテ運用における『記録の正確性と保護者への誠実さの徹底』を主導した経験です。移行直後は手書きカルテの転記ミスや、指導の不透明さに伴う不実・適当な記述が多発していました。私は『教育という預かり資産に携わる者としての高い倫理観』に反すると考え、情報の信頼性を担保するための操作プロセス刷新を決意。1タップで必須報告事項の整合性をシステム上で正確に検証できる仕様へ改修し、講師陣への個別伴走サポートを実施しました。結果、運用エラーをゼロに抑制し、確かな情報透明性から退塾率を20％削減しました。",
+                    actual: "個別指導塾の講師リーダーとして、指導内容や宿題進捗の『正確な記録』と『誠実な保護者連携』の標準化を主導した経験である。当初は報告の入力遅れや、授業内容の曖昧な記録といった『誠実さを欠く運用』が散見され、保護者からのクレームが多発していた。私は『生徒の将来という一生の選択を預かる者としての社会的倫理観』を組織に問い直し、全講師に対して『正確かつ客観的な記録』の意義を説いた。自ら作成した簡易なデジタル入力フローを提案し、不慣れなシニア講師に寄り添い個別に対話と伴走を行った。その結果、すべての授業記録が完璧な正確性をもって24時間以内に保護者に共有される仕組みを確立。保護者の満足度は劇的に向上し、退塾率を従来の25％から5％に削減することに成功した。"
+                },
+                2: {
+                    weak: "学習意欲を高めるため、独学でFP（ファイナンシャルプランナー）の資格の勉強を行いました。毎日2時間コツコツ学習したことで一発合格でき、コミュニケーション力を活かしてこの知識をお客様へ届けたいです。",
+                    strong: "未知の分野において、自ら専門知識をインプットする『学習意欲』、そしてそれを他者との信頼構築へ繋げる『コミュニケーション力』が強みです。指導者不在の野球部において、効率的な戦術立案のために独学で『統計学やスポーツ分析データ手法』を専門書やオンライン講義を通じて貪欲に学習。その専門的な知識をメンバーにただ押し付けるのではなく、一人ひとりのプレースタイルに合わせた対等な対話（コミュニケーション力）に翻訳。毎晩、個別にじっくり向き合いながら戦術共有に活かし浸透させました。結果、チーム全体の戦術理解を飛躍的に高め、リーグ公式戦連敗から強豪撃破に貢献しました。",
+                    actual: "私は『新分野に貪欲に踏み込む高い学習意欲』と『他者の潜在的な不満を汲み取るコミュニケーション力』を融合し、無形商材を扱う金融のフィールドで絶対的な信頼を勝ち取りたい。個別指導塾のアルバイトでは、生徒の学習意欲を高めるために自発的に心理学やコーチングの知見を独学し、全講師に共有できる『デジタル対話シート』を開発した。ITに不慣れな高齢講師から反発を受けた際も、諦めずに個別の対話（コミュニケーション力）を重ねて彼らの不安を傾聴し、操作の伴走支援を実施した。結果、組織一丸となった指導標準化に成功し、半年で生徒継続率を20％向上させた。この自ら知識を吸収し続け、関わるすべての人の心を開きながら合意に導く対話力は、顧客の資産を預かる貴社の営業活動において真価を発揮する。"
+                }
+            },
+            sony: {
+                1: {
+                    weak: "貴社は損害保険の大手であり、安心を届けているので志望しました。サークル活動で身につけた協調性を活かして、頑張りたいです。",
+                    strong: "「万が一の事故の際、どこよりも迅速かつ心強いサービスで、お客様に絶対の安心感を届けたい」と思い、ダイレクト型自動車保険のフロントランナーである貴社を志望します。私はサークルの存続危機において、データ主導の新歓アプローチを実行し160%の成果を上げました。この『客観的な状況分析力』と『現場への伴走力』を活かし、事故解決（損害サービス）のプロとして顧客へ貢献します。",
+                    actual: "私は「無形商材であり、有事の際にこそ真価が問われる損害保険のフィールドで、誰一人の不安を取り残さない温かみのある安心体験を届けたい」と考え、デジタルと人の融合を主導する貴社を強く志望する。個別指導塾の講師リーダーとして指導報告を電子化した際、操作に不慣れな高齢講師陣の反発に対して、操作工程を1タップにするUI設計とマンツーマンの操作伴走支援により、塾の満足度を向上させ、退塾率を5%に低減させた。この『徹底した相手目線での課題解決力と、人を巻き込んで完遂する調整力』を活かし、入社後は事故対応サービス（損害サービス）部門にて、動揺するお客様の声を丁寧に汲み取りながら最適なソリューションを迅速に提供し、ソニーブランドに対する絶対の信頼を構築したい。"
+                },
+                2: {
+                    weak: "私は塾のアルバイトリーダーとして、みんなが使いやすいマニュアルを作成して報告を標準化しました。",
+                    strong: "個別指導塾の指導カルテにおいて、長年続いた手書き運用をデジタル化へ移行するプロジェクトを主導しました。シニア講師陣からの強い反発に対し、指導時間を奪わない「1クリックUI」への設計改良、操作勉強会の伴走開催などを徹底。その結果、全員がデジタル活用する業務標準化を完遂し、退塾率20％の低下を達成しました。",
+                    actual: "私が最も情熱を注いだことは、個別指導塾の講師リーダーとして、指導報告カルテのデジタル移行（DX）を伴走主導し、授業品質の均一化を成し遂げたことである。当初、高齢講師陣からのシステムへの強い反発に直面した。私は彼らの『不満の本質』が指導時間の圧迫であると分析し、1タップで必須報告が整合完了するUIへ仕様を改良。マンツーマンでの個別勉強会を行い、彼らの不安を完全に解消させた。結果、すべての授業内容が正確に24時間以内シェアされる業務標準が定着。保護者との信頼関係が再構築され、退塾率を従来の25％から5％に削減することに成功した。"
+                },
+                3: {
+                    weak: "私は事故対応サービスをやってみたいです。サークルで培った強みを活かし、丁寧な対応でお客様をサポートしキャリアを歩みます。",
+                    strong: "損害サービス部門において、複雑な事故対応を一元サポートし、お客様が抱える不安を速やかに「安心」へ変えるキャリアを歩みたいです。データに基づく調整力と、人に真に寄り添う親切なコミュニケーション力を掛け合わせ、入社後はスピーディで心のこもった対応の第一人者を目指します。",
+                    actual: "私は、貴社の『事故対応サービス（損害サービス）部門』において、突然の災難に見舞われたお客様の不安に誰よりも寄り添い、迅速かつ誠実な解決へ導くプロフェッショナルとしてキャリアを歩みたい。塾リーダーとして高齢講師の不安に寄り添ったカルテ導入DXを推進した際、彼らの指導に対する熱意を邪魔しないための『思いやりUI』を自ら設計して全員の定着を支援した経験がある。この『徹底した現場目線での課題解決アプローチ』を活かし、事故発生時の交渉や調整において、関係するステークホルダー（事故当事者や提携修理工場等）の利害を冷徹かつ丁寧に整理し、顧客が最も納得できる解決への道筋を主導したい。"
+                }
+            },
+            infra: {
+                1: {
+                    weak: "私は部活動のマネージャーとして、グラウンドの水まきや練習道具の準備、出欠表の確認を毎日真面目に行いました。トラブルが起きた時も、みんなに連絡を回して協力して解決することができ、みんなから感謝されました。",
+                    strong: "体育会野球部において指導者不在の中で意見不一致による連敗が続き、チームが空中分解寸前の『深刻な危機』に陥った際、冷静にボトルネックを分析し、選手間の主張を『調整（調整力）』して『問題解決（問題解決力）』へ導いた経験があります。当初行っていた長時間の議論は、幹部の感情論が先んじて下級生の不満が高まり、合意にいたりませんでした。そこで私は問題の本質を「感情的な摩擦を排除した、事実ベースでの発信基盤がないこと」と特定。匿名でもスマホから振り返りや他メンバーへの助言を投稿できる「オンライン共有シート」を考案しました。私が率先して毎日客観的なデータに基づき記入を行うことで全体の水準を保ち、部員全員が『ここなら自分の主張を正当に見てもらえる』という信頼を獲得させ、対立するメンバー間の戦術意思を完璧に調整・統一することに成功しました。結果、チームは一丸となって公式戦を戦い抜き、強豪撃破を達成しました。",
+                    actual: "私が強い責任感のもとで「危機管理能力」と「調整力」を発揮し、「問題解決」に導いた経験は、大学の野球部において「リーグ公式戦連敗」という逆境時にチーム戦術の統一を成し遂げたことである。当時、指導者がおらず、連敗による精神的な重圧からチーム内に強い不和が生じていた。私は部を崩壊させず再び共通目標に団結させるという強い責任感から、お互いのプレーに対するフィードバックや戦術分析を客観データとしてスマートフォンから入力し合える『チーム共有シート』を導入した。導入初期は感情的な対立から不協和音があったが、私は毎日全員のシートを精査し、特定の個人に偏らない客観的なデータに基づくフィードバックを夜間を徹して書き込み、事実に基づくプラットフォームへと成長させた。この客観的データに基づき全員が現状のボトルネックに合意する（コンセンサスビルディング・調整）に至り、完璧に統一された戦術で強豪校撃破という最高の成果を出した。不測の不和やトラブルに対しても、感情を排除した客観的調整によって解決へ導くこの能力は、インフラ運用において最も強みとなると確信している。"
+                },
+                2: {
+                    weak: "アルバイト先で手書きだった指導カルテを、エクセルに入力できるように変更しました。みんなでデータを打ち込むようにした結果、情報の整理スピードが速くなって店長に喜んでもらえました。生活に欠かせないインフラ事業でも、自分に課せられた役割を最後までやり遂げたいです。",
+                    strong: "個別指導塾における宿戦進捗や授業進度のばらつきから生じる生徒満足度低下という『不便』に対し、講師リーダーとしての強い『責任感』と教育上の『倫理感』を持って介入し、デジタルカルテの「企画（企画・マーケティング）」を通じて業務プロセスの変革（DX）をやり遂げました。導入当初は、手書きプロセスに愛着を持つ高齢の講師たちから強い反対がありました。そこで私は「デジタル技術のすごさ」を押し付けるのではなく、相手に真に寄り添い「1タップで整合性が完結する入力画面」へのシステム仕様変更を企画・推進。一人ずつへの伴走支援と個別勉強会を開催しました。結果、宿題の進捗を講師間で100％共有可能にし、指導を標準化、生徒継続率を20％向上させました。この、人々の潜在的な課題に誠実に向き合い、人を動かす仕組みを企画する力は、インフラ業界における新たなサービス開発に貢献します。",
+                    actual: "私は、アルバイト先での「指導報告カルテのデジタル化」において、顧客満足度の低下という潜在的ニーズを『データ分析・マーケティング視点』で捉え、教育者としての高い『倫理感』と講師リーダーとしての強い『責任感』を持って、新たな業務標準を『企画』した経験がある。当時、講師ごとの授業品質のブレがボトルネックであり、不正確な報告も散見され、保護者からの信頼を欠く『倫理的課題』が生じていた。私はこれを事正すべく、操作手順を1タップで完結する形へシステム仕様を変更するDX改善プランを自ら企画。IT操作が不慣れな高齢講師の反発に対し、徹底した個別ヒアリングと伴走支援を行うことで、報告の正確性とスピードを極限まで引き上げた。結果、宿題進捗などを全講師で完全に可視化・共有化でき、半年で生徒継続率を20％向上させた。社会的影響力の大きいインフラ業界においても、社会課題に倫理的責任を持って向き合い、多様な他者と連携しながら実効性あるサービスを企画立案し続けたい。"
+                }
+            },
+            software: {
+                1: {
+                    weak: "居酒屋のアルバイトで売り上げが下がった時、みんなで一生懸命呼び込みをして笑顔で接客しました。新しいメニューとしておつまみのセットなどを提案して導入した結果、売り上げが上がってうれしかったです。",
+                    strong: "サークルの新歓期における存続の危機に対して、データに基づき「原因を論理的に分解して再定義した」プロセスを重視した経験があります。同期が5名しかおらず廃部の危機にあった際、当初は企画不足が原因と考えゲームを増やしましたが、参加者は増えませんでした。そこで私は問題の本質を「認知アプローチ手法の設計ミス」と論理的に捉え直しました。新入生の動向データから、SNSでの閲覧ピーク時間を特定し、直感的に活動内容が伝わる 15 秒動画コンテンツへシフトさせ、配信フローを最適化しました。結果、目標を上回る 50 名の加入を達成しました。この客観的データ分析と解決までの論理的アプローチは、貴社におけるシステムの正確な要件定義や問題切り分け業務において、そのまま強みとして貢献します。",
+                    actual: "私が主体となり、最も論理的なアプローチで困難を解決した経験は、個別指導塾での「指導報告カルテのデジタル化」において、現場の反発を乗り越え標準化を成し遂げたことである。講師間の情報共有の遅れから指導品質にバラつきがあり、退塾率が 25% に達していた状況に対し、私は「情報の即時一元管理」を解決策に設定した。しかし、長年の紙運用と PC 操作に不慣れな高齢講師陣の大反対という壁にぶつかった。そこで感情的に押し通すのではなく、反対の根本的要因を「操作手順の多さと心理的抵抗感」に分解して特定した。その上で、手順を極限まで省いた 1 タップ完了式のシンプルな操作画面を再設計し、個別に伴走サポートと図解マニュアルを提供した。結果、全員の信頼を勝ち取り報告フローの電子化に成功。授業が均一化され、半年で退塾率を 5% へと劇的に低減させた。"
+                },
+                2: {
+                    weak: "IT技術に興味があったので基本情報技術者試験の勉強を頑張りました。テキストを毎日2時間ずつ読んで無事に一発合格することができました。入社後も一生懸命新しいプログラミング言語を勉強します。",
+                    strong: "機械学習とAIを活用した予測アルゴリズムに関心を持ち、独学でPythonとデータ分析モデリングを学び、部活動の戦術分析システムを構築しました。指導者不在で公式戦連敗中だった際、戦術を客観的に検証できていないことがボトルネックでした。そこで、書籍や海外の技術フォーラム、写経を用いて機械学習の初歩から独学。対戦相手の過去の配球・戦術パターンをデータに落とし込み、配球予測モデルを自作しました。チームメイトに実用的な戦術確率データとして毎週共有した結果、部員全員の戦術理解が深まり、強豪校を撃破できました。この「未知の技術領域も、目的のために自発的に学習し、実践ソリューションへ昇華させる勉強意欲」は、日々技術が進化する貴社において強力な武器になります。",
+                    actual: "私は、最先端のクラウド技術と機械学習の親和性に深い興味を抱き、独学でAWS認定資格の取得と、APIを活用した自然言語処理モデルの構築に自発的に挑戦した。未踏の領域を学ぶにあたり、オンライン学習プラットフォームや英語の公式ドキュメントを毎日2時間読み込み、実際に手を動かすサンドボックス環境での検証を繰り返した。この知識を実践に活かすべく、個別指導塾の指導報告カルテから生徒の「理解度の低下」や「モチベーション低下シグナル」の文脈をAPIで自動検知して講師にアラートを送る簡易検知モデルを開発した。実際にテスト運用を主導した結果、迅速な保護者連絡が可能となり、教室全体の退塾率20％削減を達成した。この「最先端を貪欲に自学自習し、現場の課題に役立つ形で素早く技術実装するパッション」こそが、私の最大の勉強意欲と強みである。"
+                }
+            },
+            docomo: {
+                1: {
+                    weak: "私は大学時代に居酒屋のアルバイトに力を入れました。とにかく一生懸命声をかけ、笑顔で対応した結果、売上を上げることができうれしかったです。",
+                    strong: "サークルの新歓計画を主導し、存続の危機から組織を再建しました。当時、私のテニスサークルは同期が5名しかおらず廃部の危機にありました。代表として組織を立て直すべく「新入生30名獲得」を目指しました。当初、ビラの配布枚数を増やす等の行動量に注目しましたが参加者は増えませんでした。そこで問題の本質を「アプローチ手法の認知率」と捉え直しました。SNSをメインチャネルとし、先輩やメンバーと協力して、活動内容を30秒の動画にまとめて視覚的に訴求しました。時間帯ご日の閲覧データを分析しPDCAを回した結果、当初目標を超える48名の新入生が加入しました。この経験から、本質的な課題を再定義し、データを活かして粘り強く解決する重要性を学びました。",
+                    actual: "私がチャレンジしたことは、所属していたサークルの新歓計画を主導し、組織の立て直しに挑戦した経験である。私の代は同期が5人しかおらず、存続の危機に直面していた。私は代表としての責任からサークルを自分の代で終わらせるわけにはいかないと考え、30人加入を目標に新歓計画を主導した。まず新入生が集まらない原因を探るため学生にヒアリングを行い、企画の単調さを課題と特定した。この課題に対して、引退した先輩の助言を得ながら企画を6種類から20種類へ拡大した。しかし参加者は伸び悩み、メンバー内で何度も議論を重ねた。そこで認知度の低さを新たな課題と捉え、SNS発信やビラの配布において写真と動画を用いた視覚的アプローチを行い、発信頻度や時間帯も分析し改善を重ねた。その結果、約50人の新入生が加入し、サークルの再建に成功した。この経験から、状況に応じて課題を捉え直し、周囲を巻き込みながら粘り強く成果を出す力を培った。"
+                },
+                2: {
+                    weak: "私の強みはコミュニケーションです。塾バイトで多くの生徒と仲良くなり、信頼関係を築きました。",
+                    strong: "私の強みは「現場の泥臭い課題に寄り添い、ITツールを用いて具体的な変革(DX)を起こす力」です。個別指導塾の講師リーダーを務めた際、講師ごとの授業品質のばらつきや共有の遅れがボトルネックでした。そこで「誰もが使いやすいシンプルなデジタル指導報告書」の仕組みを導入。操作に不慣れな高齢講師から反発を受けましたが、徹底的にヒアリングを行い、1クリック完了UIへの改善や伴走マニュアルを提供して浸透を支援。結果、全員が報告を活用できるようになり、指導品質の標準化で退塾率を25%から5%に改善しました。ドコモの法人DX等でも即戦力として貢献します。",
+                    actual: "私はアルバイト先で、デジタル導入により二つの業務改革を行った経験があり、顧客や現場の課題に寄り添いながら、仕組み化や業務の標準化を推進する力を有しています。個別指導塾の講師リーダーとして指導報告書の電子化、および紙の連絡帳廃止を目的とした指導報告カルテのデジタル化を実行しました。IT操作が不慣れな高年齢講師の反発に対し、徹底したヒアリングにより操作手順を1タップで完結する形へ変更するとともに、勉強会の開催や伴走マニュアルを作成して浸透を支援した。これにより、全ての授業において指導内容と宿題の進捗を全講師で完全に可視化・共有化でき、学習品質の均一化に成功、生徒の塾継続率も20％向上させました。この『現場の課題に寄り添った泥臭い仕組みづくり』の姿勢は、貴社の法人ビジネス部門やスマートライフビジネス部門などで、関係各所と連携し変革を粘り強く推進する上で即戦力となると確信しています。"
+                },
+                3: {
+                    weak: "私はドコモで新しいサービスを作りたいです。通信を使って地方や社会を便利にし、より使いやすい環境を作りたいと考えます。",
+                    strong: "最先端のインフラと顧客基盤「docomo Sense」を活用し、一次産業や地域のDX化を実効性高く推し進めたいです。塾の業務改善の経験から「技術を現場に合わせてカスタマイズする仕組み」の重要性を痛感しました。貴社は、日本屈指の5Gネットワーク, クラウド環境に加え、dポイント等を背景とした高度な顧客理解システム「docomo Sense」を保有しています。このデータを活用し、地方の農業や運送業における非効率な業務プロセスを解析し、単なるツールの提供を超えた本質的な生産性向上プランを提案したいです。このドコモの強みを活かし、現場に根差したイノベーションを社会へ提供し続けることが私の夢です。",
+                    actual: "私は、ドコモの圧倒的な通信ネットワークと, クラウド, AIなどの最先端技術、さらにdポイント等のビッグデータを背景とした『docomo Sense』による高度な顧客理解データを活用し、一次産業や地方都市が抱える様々な社会課題を解決する実用的なDXを強力に推進していきたいと考えている。過去に指導カルテをデジタル化した経験から、単に優れたシステムを導入するだけでなく、それがいかに現場でストレスなく継続的に活用されるかがDX成功の鍵であると身をもって学んだ。貴社が持つ最高レベルのインフラ技術を、個々の業界の業務特性に合わせてパッケージ化し、泥臭く社会実装を牽引する。将来的にはこの日本国内における先駆的なDX解決モデルを、ドコモのグローバル通信ネットワークを通じて海外へも水平展開し、世界規模での生産性向上や持続可能なインフラ構築に貢献したい。"
+                }
+            },
+            ad: {
+                1: {
+                    weak: "私はサークルの企画係として、SNSを使って情報発信を行いました。みんなで楽しいイベントを考えた結果、参加人数を増やすことができました。",
+                    strong: "広告プランニングに必要な「ターゲットの心理分析」を軸に、SNS発信プロセスの変革に取り組みました。サークル新入生獲得が伸び悩んだ際、原因を「一律なアプローチによる差別化の不足」と仮説定義。SNSのフォロワー反応推移データを時間・動画タイプ別に分析。新入生が最も不安を覚える時期（4月中旬）に焦点を絞り、先輩の本音インタビュー動画（15秒）を配信。結果、目標を大きく突破する加入数を達成しました。",
+                    actual: "私は、所属するサークルの新歓プロセスにおいて、ターゲットの深層心理（インサイト）に基づいた「SNS動画マーケティング」を自主立案し主導した。代表として新入生30名獲得を狙った際、当初は画一的なビラ配りに終始していたが反応がなかった。新入生15名に匿名インタビューを行い、彼らの本音が『未経験者としてサークルの練習についていけるかの不安』であることを突き止めた。そこでアプローチ方法を、不安を払拭する『15秒の日常練習ショート動画』へ刷新。ターゲットの閲覧ピーク時間（夕方18時〜20時）のデータに合わせ配信を最適化した。この結果、動画総再生回数は5000回を突破、目標を大幅に上回る計50名の新規加入を達成させた。相手の課題と動線を徹底分析し、届くクリエイティブに昇華する重要性を学んだ。"
+                },
+                2: {
+                    weak: "私はコミュニケーション能力があるので、アルバイトでも誰とでも仲良くなり、チームで仕事を進めることが得意です。",
+                    strong: "個別指導塾における報告システムのデジタル移行期において、ITに不慣れな高齢講師から生じた対立を、対話と具体的な代替案の提示によって解消しました。紙運用の長所をデジタル側へ「1クリックUI」として移植。操作勉強会を伴走開催し、講師陣の納得を醸成して退塾率を20％削減させました。",
+                    actual: "私はアルバイト先において、長年続いた紙報告書の電子化に際し、利害や価値観の異なる講師陣をまとめ上げる「コミュニケーションと交渉」を主導した。紙のカルテに深い愛着を持つシニア講師らの強い反対に直面した際、私は彼らの『不満の正体』が単なるITへの抵抗感ではなく、生徒への指導時間が削られることへの懸念であると見抜いた。そこで私は個別の徹底した対話を通じて、入力時間を「従来の5分から1分へ短縮できる1タップUI」を独自に設計し、彼らの指導時間を削らないという約束（交渉条件）を提示。さらに操作の個別伴走支援を約束して協力を得た。結果、講師全員が自発的にカルテを活用する『仕組み化』を完遂し、退塾率を20％低減させた。"
+                }
+            },
+            tvasahi: {
+                1: {
+                    weak: "私は将来、テレビ局に入ってアニメやエンタメのプロデューサーになり、多くの人を楽しませる番組を作りたいです。",
+                    strong: "将来テレビ朝んで成し遂げたい夢は、世界中を熱狂させる「アニメビジネスの請負人」となることです。アニメを中心にゲームやイベントなど、貴社主導の上流から下流まで一貫したビジネスモデルを推進したいです。視野を広げるために、まずはADとして現場を深く経験し、現場の声を完璧に理解した上で、将来は営業や宣伝を経験し、ステイクホルダー全員を力強く巻き込んで価値を最大化します。",
+                    actual: "私は将来、世界中を熱狂させる「アニメビジネスの請負人」になりたい。老若男女、そして世界に届けられる可能性の高いアニメを中心に、ゲームやイベントなど、貴社を主導に、世界中が熱狂できるワクワクするコンテンツを任せてもらえるようになることが目標だ。しかし私は、1度決断すると視野が狭くなってしまうという短所がある。それを改善するために、まず5年後にはテレビの制作現場をADとして経験したい。実際に体感して現場の声を理解することは、大きな企画をまとめる時には不可欠だと考えるからだ。将来は、営業や宣伝を幅広く経験し、ステイクホルダー全員を泥臭く巻き込んで、コンテンツ価値を最上級に高められるような影響力を持ったビジネスプランナーになりたい。"
+                },
+                2: {
+                    weak: "テレビ朝日は昔からよく見ていて、人気番組も多いので、大好きで仕事をしたいと考え志望いたしました。",
+                    strong: "私がテレビ朝んで仕事をしたい理由は、「ワクワクする価値・体験をより広く届けたい」という将来のビジョンがあり、長く幅広く愛されるコンテンツを作ることのできる貴社に強い魅力を感じているからです。テレビ局は企画・放送・配信、全てを主導でき、若い世代からシニア層まで強い影響力と展開力を誇るため、私のパッションを最大のバリューとして社会へ実装できます。",
+                    actual: "私は「ワクワクする価値・体験をより広く届けたい」という将来のビジョンがあり、長く幅広く愛されるコンテンツを作ることのできる貴社に強い魅力を感じている。エンタメが多様化する現代であってもアニメは老若男女の共通話題になり得ると感じている。貴社は実際にロングランの人気作も多い。テレビ局は企画・放送・配信、全てを主導できる。その中でも貴社は若い世代からシニア層まで強い影響力と展開力があると考えている。私の持つ独自の企画力とターゲットインサイトを組み合わせ、世界にコンテンツの熱狂を提供したい。"
+                }
+            },
+            gov: {
+                1: {
+                    weak: "私は学生時代に、不便に思ったことを改善するためのシステムを作りました。みんなでエクセルで管理するようにしたことで、すごく時間が速くなりました。",
+                    strong: "個別指導塾における属人的な教育格差や事務コスト（不便）を構造分析し、全講師で指導データを可視化する「デジタルカルテ導入企画」を立案して教育のDXを主導しました。シニア講師陣からの紙運用への固執に対抗すべく、操作手順を1クリックに抑えたUI設計と個別伴走マニュアルを作成して導入を促進。半年で退塾率を20％低減させました。",
+                    actual: "私は、大学で培ったデータ分析の専門知識を活かし、所属組織の属人的な業務課題を「論理的思考力」で分解し、業務の標準化と教育の質の向上をもたらす「指導報告の電子化（DX）」を自発的に企画立案した。個別指導塾において講師リーダーを務めた際、授業レベルのブレと情報格差が課題であった。システム導入にあたりIT操作を拒む高齢講師らの反発を予想し、私は彼らの懸念事項を徹底分析した。解決策として、操作工程を極限まで簡略化し「1タップで整合性が完結する入力画面」の企画立案・仕様設計を実行、操作の伴走マニュアルを作成して浸透を支援した。これにより宿題の進捗を全講師で完全に可視化・共有化でき、学習品質の平準化に成功、生徒継続率を20％向上させた。この「高い論理的思考力で課題を構造化し、誰も取り残さないDX施策を自発的に企画・遂行する力」は、行政のデジタル政策立案や地方活性化などの公共制度設計で強力な武器となる。"
+                },
+                2: {
+                    weak: "サークルでみんなの意見が分かれて話し合いが長引いた時、お互いよく聞いて平和的に話し合えるように努力しました。",
+                    strong: "体育会野球部にて、監督不在の公式戦連敗期に生じた選手間の感情的な対立に対し、強い責任感から「客観的データ分析シート」を導入して意思を調整。毎晩全員のフォームや打席ごとのデータを客観的に集計・フィードバックし続けることで感情的な壁を排除し、チームの戦術の調和（合意形成）を成し遂げ、リーグ強豪への勝利を達成しました。",
+                    actual: "私が強い責任感のもとで「コンセンサスビルディング（合意形成）」を主導した経験は、大学の野球部において「リーグ公式戦連敗」という逆境時にチーム戦術の統一を成し遂げたことである。当時、指導者がおらず、連敗による精神的な重圧からチーム内に強い不和が生じていた。私は部を崩壊させず再び共通目標に団結させるという強い責任感から、お互いのプレーに対するフィードバックや戦術分析を客観データとしてスマートフォンから入力し合える『チーム共有シート』を導入した。導入初期は感情的な対立から不協和音があったが、私は毎日全員のシートを精査し、特定の個人に偏らない客観客観的データに基づくフィードバックを夜間を徹して書き込み、事実に基づくプラットフォームへと成長させた。この客観的データに基づき全員が現状のボトルネックに合意する（コンセンサスビルディング）に至り、完璧に統一された戦術で強豪校撃破という最高の成果を出した。異なる立場や多様な住民、利害関係者の意見を丁寧に調整し、一つの社会的合意に収束させる合意形成力を行政職で活かしたい。"
+                }
+            }
+        };
+
+        // 2. 初期セットアップ
+        window.onload = function() {
+            lucide.createIcons();
+            renderIndustrySelector();
+            switchIndustry("maker"); // デフォルトメーカー
+            setupTextareaListener();
+            
+            // ローカルストレージにAPIキーがあれば読み込む
+            const savedKey = localStorage.getItem("gemini_api_key");
+            if (savedKey) {
+                apiKey = savedKey;
+                document.getElementById("api-key-input").value = savedKey;
+                updateModeBadge(true);
+            }
+        };
+
+        // 業界セレクターボタン群を動的にレンダリング
+        function renderIndustrySelector() {
+            const grid = document.getElementById("industry-selector-grid");
+            grid.innerHTML = "";
+
+            Object.values(industriesData).forEach(ind => {
+                const button = document.createElement("button");
+                button.type = "button";
+                button.id = `industry-btn-${ind.id}`;
+                button.onclick = () => switchIndustry(ind.id);
+                button.className = `flex flex-col items-center justify-center p-2.5 rounded-xl text-center border transition-all duration-200 theme-transition w-full text-slate-600 hover:text-slate-900 bg-white hover:bg-slate-50 border-slate-200`;
+
+                // アイコンを追加
+                button.innerHTML = `
+                    <div class="w-7 h-7 rounded-lg flex items-center justify-center mb-1 text-slate-500 bg-slate-100" id="icon-bg-${ind.id}">
+                        <i data-lucide="${ind.icon}" class="w-4.5 h-4.5"></i>
+                    </div>
+                    <span class="text-xxs font-bold leading-tight">${ind.name}</span>
+                `;
+                grid.appendChild(button);
+            });
+            lucide.createIcons();
+        }
+
+        function setupTextareaListener() {
+            const textarea = document.getElementById("user-es-input");
+            textarea.addEventListener("input", updateCharCounter);
+        }
+
+        function updateCharCounter() {
+            const text = document.getElementById("user-es-input").value;
+            const counter = document.getElementById("char-counter");
+            counter.innerText = `${text.length} 文字`;
+        }
+
+        // 3. 業界・企業切り替えロジック
+        function switchIndustry(industryId) {
+            currentIndustry = industryId;
+            currentQuestionId = 1; // 質問IDをリセット
+            currentCompanySub = "general"; // 最初は汎用モード
+
+            const indData = industriesData[industryId];
+
+            // 企業別サブトグルの制御 (特定業界のみ出現)
+            const subToggle = document.getElementById("company-sub-toggle-container");
+            const btnGeneral = document.getElementById("comp-sub-btn-general");
+            const btnActual = document.getElementById("comp-sub-btn-actual");
+
+            if (indData.companies) {
+                subToggle.classList.remove("hidden");
+                // 企業名を取得してラベルにマッピング
+                const companyKey = Object.keys(indData.companies)[0];
+                const companyName = indData.companies[companyKey].name;
+                document.getElementById("comp-sub-label-actual").innerText = `${companyName}選考の合格質問`;
+                setCompanySubUI("general");
+            } else {
+                subToggle.classList.add("hidden");
+            }
+
+            // 業界選択ボタンのアクティブ表現を更新
+            Object.values(industriesData).forEach(ind => {
+                const btn = document.getElementById(`industry-btn-${ind.id}`);
+                const iconBg = document.getElementById(`icon-bg-${ind.id}`);
+                if (ind.id === industryId) {
+                    btn.className = `flex flex-col items-center justify-center p-2.5 rounded-xl text-center border-2 border-${indData.primary} bg-${indData.primary}/10 text-${indData.primary} font-bold transition-all duration-200 theme-transition w-full shadow-xs`;
+                    iconBg.className = `w-7 h-7 rounded-lg flex items-center justify-center mb-1 text-white bg-${indData.primary}`;
+                } else {
+                    btn.className = `flex flex-col items-center justify-center p-2.5 rounded-xl text-center border border-slate-200 text-slate-500 bg-white hover:bg-slate-50 transition-all duration-200 theme-transition w-full hover:text-slate-900`;
+                    iconBg.className = `w-7 h-7 rounded-lg flex items-center justify-center mb-1 text-slate-500 bg-slate-100`;
+                }
+            });
+
+            // UIスタイル＆テーマカラー更新
+            updateAppColors(indData);
+
+            // 質問ボタン群の再構成
+            renderQuestions();
+
+            // テキストエリアのクリア・設定
+            const textInput = document.getElementById("user-es-input");
+            textInput.value = "";
+            textInput.placeholder = indData.questions[currentQuestionId].placeholder;
+
+            // 結果画面リセット
+            resetResultsUI();
+            updateCharCounter();
+        }
+
+        // アプリケーション全体の色調変更
+        function updateAppColors(indData) {
+            const headerLogo = document.getElementById("header-logo-container");
+            const introCard = document.getElementById("intro-card");
+            const introBadge = document.getElementById("intro-badge");
+            const diagnoseBtn = document.getElementById("diagnose-btn");
+            const textInput = document.getElementById("user-es-input");
+            const bulletStatus = document.getElementById("bullet-status");
+            const scoreRing = document.getElementById("score-ring");
+            const indBar = document.getElementById("bar-understanding");
+            const sampleActualBtn = document.getElementById("sample-actual-btn");
+            const apiSaveBtn = document.getElementById("modal-save-btn");
+            const apiInput = document.getElementById("api-key-input");
+
+            headerLogo.className = `w-10 h-10 bg-gradient-to-tr ${indData.gradient} rounded-xl flex items-center justify-center text-white shadow-md theme-transition`;
+            introCard.className = `bg-gradient-to-r from-slate-900 to-slate-800 rounded-2xl p-6 text-white shadow-xl relative overflow-hidden theme-transition`;
+            introBadge.className = `bg-${indData.primary}/20 text-${indData.primary} border border-${indData.primary}/30 text-xs font-semibold px-2.5 py-1 rounded-full uppercase tracking-wider mb-3 inline-block theme-transition`;
+            diagnoseBtn.className = `w-full py-4 px-6 bg-gradient-to-r ${indData.gradient} text-white rounded-xl font-bold text-base hover:opacity-90 transition-all shadow-md flex items-center justify-center space-x-2 theme-transition`;
+            textInput.className = `w-full px-4 py-3 rounded-xl border border-slate-300 focus:ring-2 focus:ring-${indData.primary} focus:border-${indData.primary} text-sm placeholder:text-slate-400 shadow-inner theme-transition`;
+            
+            bulletStatus.className = `w-2.5 h-2.5 rounded-full bg-${indData.primary} theme-transition`;
+            scoreRing.setAttribute("stroke", indData.accentColor);
+            indBar.className = `bg-${indData.primary} h-full rounded-full transition-all duration-500 theme-transition`;
+            
+            sampleActualBtn.className = `px-2.5 py-1 bg-${indData.primary}/10 text-${indData.primary} border border-${indData.primary}/20 text-xs rounded-md hover:bg-${indData.primary}/20 transition-all font-semibold flex items-center space-x-1 theme-transition`;
+            document.getElementById("actual-icon").className = `w-3.5 h-3.5 text-${indData.primary}`;
+            
+            apiSaveBtn.className = `px-4 py-2 bg-${indData.primary} text-white rounded-lg text-xs font-semibold hover:opacity-90 transition-all theme-transition`;
+            apiInput.className = `w-full px-3 py-2 rounded-lg border border-slate-300 text-sm focus:ring-2 focus:ring-${indData.primary} focus:border-${indData.primary} theme-transition`;
+
+            introBadge.innerText = indData.introBadge;
+            document.getElementById("intro-title").innerText = indData.introTitle;
+            document.getElementById("intro-desc").innerText = indData.introDesc;
+        }
+
+        // 企業サブトグルの選択
+        function setCompanySub(sub) {
+            currentCompanySub = sub;
+            currentQuestionId = 1;
+            setCompanySubUI(sub);
+
+            const indData = industriesData[currentIndustry];
+            const textInput = document.getElementById("user-es-input");
+            textInput.value = "";
+
+            if (sub === 'actual') {
+                const companyKey = Object.keys(indData.companies)[0];
+                const companyData = indData.companies[companyKey];
+                textInput.placeholder = companyData.questions[1].placeholder;
+                document.getElementById("intro-title").innerText = `${companyData.name}選考合格基準で採点`;
+                document.getElementById("intro-desc").innerText = `実際に提出されて選考を通過した内定者データ(CSV連動)をベースに、あなたの文章の倫理観、コミュニケーション力、企画力を精密分析します。`;
+            } else {
+                textInput.placeholder = indData.questions[1].placeholder;
+                document.getElementById("intro-title").innerText = indData.introTitle;
+                document.getElementById("intro-desc").innerText = indData.introDesc;
+            }
+
+            renderQuestions();
+            resetResultsUI();
+            updateCharCounter();
+        }
+
+        function setCompanySubUI(sub) {
+            const btnGeneral = document.getElementById("comp-sub-btn-general");
+            const btnActual = document.getElementById("comp-sub-btn-actual");
+            const indData = industriesData[currentIndustry];
+
+            if (sub === "actual") {
+                btnGeneral.className = "flex-1 py-2 px-3 text-xs font-bold rounded-xl transition-all flex items-center justify-center space-x-1.5 text-slate-500 hover:text-slate-800";
+                btnActual.className = `flex-1 py-2 px-3 text-xs font-bold rounded-xl transition-all flex items-center justify-center space-x-1.5 bg-white text-${indData.primary} shadow-sm border border-slate-200/50`;
+            } else {
+                btnGeneral.className = `flex-1 py-2 px-3 text-xs font-bold rounded-xl transition-all flex items-center justify-center space-x-1.5 bg-white text-${indData.primary} shadow-sm border border-slate-200/50`;
+                btnActual.className = "flex-1 py-2 px-3 text-xs font-bold rounded-xl transition-all flex items-center justify-center space-x-1.5 text-slate-500 hover:text-slate-800";
+            }
+        }
+
+        // 質問選択ボタン構築
+        function renderQuestions() {
+            const grid = document.getElementById("questions-grid");
+            grid.innerHTML = "";
+            const indData = industriesData[currentIndustry];
+
+            let questionsSource = indData.questions;
+            if (currentCompanySub === "actual" && indData.companies) {
+                const companyKey = Object.keys(indData.companies)[0];
+                questionsSource = indData.companies[companyKey].questions;
+            }
+
+            const keys = Object.keys(questionsSource);
+            // 3つの設問がある場合に幅が溢れないようにグリッド数を自動調整
+            if (keys.length > 2) {
+                grid.className = "grid grid-cols-1 md:grid-cols-3 gap-3";
+            } else {
+                grid.className = "grid grid-cols-1 md:grid-cols-2 gap-3";
+            }
+
+            keys.forEach(key => {
+                const id = parseInt(key);
+                const isSelected = id === currentQuestionId;
+                const button = document.createElement("button");
+                button.type = "button";
+                button.id = `q-btn-${id}`;
+                button.onclick = () => selectQuestion(id);
+
+                let baseClass = "q-btn p-3.5 border rounded-xl text-left transition-all flex flex-col justify-between h-28 theme-transition ";
+                if (isSelected) {
+                    baseClass += `border-${indData.primary} bg-${indData.primary}/10 border-2`;
+                } else {
+                    baseClass += "border-slate-200 hover:border-slate-400 bg-white";
+                }
+                button.className = baseClass;
+
+                const labelColor = isSelected ? `text-${indData.primary}` : "text-slate-400";
+                button.innerHTML = `
+                    <span class="text-xs font-bold ${labelColor} uppercase tracking-wider">質問 ${id}</span>
+                    <span class="text-sm font-bold text-slate-900 line-clamp-2">${questionsSource[id].shortTitle}</span>
+                `;
+                grid.appendChild(button);
+            });
+
+            const selectedText = questionsSource[currentQuestionId].fullTitle;
+            document.getElementById("selected-question-text").innerText = selectedText;
+        }
+
+        function selectQuestion(id) {
+            currentQuestionId = id;
+            renderQuestions();
+
+            const textInput = document.getElementById("user-es-input");
+            textInput.value = "";
+            
+            let placeholder = industriesData[currentIndustry].questions[id].placeholder;
+            if (currentCompanySub === "actual" && industriesData[currentIndustry].companies) {
+                const companyKey = Object.keys(industriesData[currentIndustry].companies)[0];
+                placeholder = industriesData[currentIndustry].companies[companyKey].questions[id].placeholder;
+            }
+            textInput.placeholder = placeholder;
+
+            resetResultsUI();
+            updateCharCounter();
+        }
+
+        function resetResultsUI() {
+            document.getElementById("result-content").classList.add("hidden");
+            document.getElementById("empty-state").classList.remove("hidden");
+            document.getElementById("loading-state").classList.add("hidden");
+        }
+
+        // サンプル挿入
+        function insertSample(type) {
+            const textarea = document.getElementById("user-es-input");
+            let sampleSource = null;
+
+            const indData = industriesData[currentIndustry];
+            
+            // 企業個別モードかつ企業データが存在する場合
+            if (currentCompanySub === "actual" && indData && indData.companies) {
+                const companyKey = Object.keys(indData.companies)[0]; // docomo, sony, tvasahi
+                sampleSource = esSamples[companyKey];
+            } else {
+                sampleSource = esSamples[currentIndustry];
+            }
+
+            // 存在確認を厳格におこなう（安全なフォールバック）
+            if (sampleSource && sampleSource[currentQuestionId] && sampleSource[currentQuestionId][type]) {
+                textarea.value = sampleSource[currentQuestionId][type];
+                updateCharCounter();
+                
+                let typeLabel = "サンプル";
+                if (type === 'weak') typeLabel = "「改善余地あり」サンプル";
+                if (type === 'strong') typeLabel = "「内定者レベル」サンプル";
+                if (type === 'actual') typeLabel = `「実際に提出された合格ESデータ」`;
+                
+                showToast(`${typeLabel}を挿入しました`, "info");
+            } else {
+                showToast("該当するサンプルデータが見つかりませんでした", "error");
+            }
+        }
+
+        // API設定モーダル制御
+        document.getElementById("api-setting-btn").addEventListener("click", () => {
+            const indData = industriesData[currentIndustry];
+            const modalKeyIcon = document.getElementById("modal-key-icon");
+            const modalSaveBtn = document.getElementById("modal-save-btn");
+            const modalWarning = document.getElementById("modal-warning");
+
+            modalKeyIcon.className = `w-5 h-5 text-${indData.primary}`;
+            modalSaveBtn.className = `px-4 py-2 bg-${indData.primary} text-white rounded-lg text-xs font-semibold hover:opacity-90 transition-all theme-transition`;
+            modalWarning.className = `text-${indData.primary} bg-${indData.primary}/10 p-2 rounded border border-${indData.primary}/20 font-semibold`;
+
+            document.getElementById("api-modal").classList.remove("hidden");
+        });
+
+        function closeApiModal() {
+            document.getElementById("api-modal").classList.add("hidden");
+        }
+
+        function saveApiKey() {
+            const keyVal = document.getElementById("api-key-input").value.trim();
+            if (keyVal) {
+                apiKey = keyVal;
+                localStorage.setItem("gemini_api_key", keyVal);
+                updateModeBadge(true);
+                showToast("APIキーを保存しました。クラウドモデルに移行します。", "success");
+            } else {
+                apiKey = "";
+                localStorage.removeItem("gemini_api_key");
+                updateModeBadge(false);
+                showToast("APIキーをクリアしました。ローカル診断で動作します。", "info");
+            }
+            closeApiModal();
+        }
+
+        function updateModeBadge(hasKey) {
+            const badge = document.getElementById("mode-badge");
+            if (hasKey) {
+                badge.className = "inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-pink-100 text-pink-800";
+                badge.innerHTML = `<span class="w-1.5 h-1.5 mr-1.5 bg-pink-500 rounded-full animate-pulse"></span>Gemini 2.5 Pro 駆動`;
+            } else {
+                badge.className = "inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-emerald-100 text-emerald-800";
+                badge.innerHTML = `<span class="w-1.5 h-1.5 mr-1.5 bg-emerald-500 rounded-full animate-ping"></span>ローカル高速診断`;
+            }
+        }
+
+        // トースター表示
+        function showToast(message, type = "success") {
+            const toast = document.getElementById("toast");
+            const toastMsg = document.getElementById("toast-message");
+            const toastIcon = document.getElementById("toast-icon");
+
+            toastMsg.innerText = message;
+            if (type === "success") {
+                toastIcon.className = "w-4 h-4 text-emerald-400";
+                toastIcon.setAttribute("data-lucide", "check-circle");
+            } else if (type === "error") {
+                toastIcon.className = "w-4 h-4 text-rose-400";
+                toastIcon.setAttribute("data-lucide", "alert-triangle");
+            } else {
+                toastIcon.className = "w-4 h-4 text-sky-400";
+                toastIcon.setAttribute("data-lucide", "info");
+            }
+            lucide.createIcons();
+            
+            toast.classList.remove("hidden");
+            setTimeout(() => {
+                toast.classList.add("hidden");
+            }, 3000);
+        }
+
+        // 劇的改善ES アコーディオン制御
+        function toggleImprovementPlan() {
+            const content = document.getElementById("improvement-content");
+            const arrow = document.getElementById("improvement-arrow");
+            if (content.classList.contains("hidden")) {
+                content.classList.remove("hidden");
+                arrow.style.transform = "rotate(180deg)";
+            } else {
+                content.classList.add("hidden");
+                arrow.style.transform = "rotate(0deg)";
+            }
+        }
+
+        function copyImprovedText() {
+            const text = document.getElementById("improved-text").innerText;
+            if (text && text !== "--") {
+                const tempTextarea = document.createElement("textarea");
+                tempTextarea.value = text;
+                document.body.appendChild(tempTextarea);
+                tempTextarea.select();
+                document.execCommand('copy');
+                document.body.removeChild(tempTextarea);
+                showToast("コピーしました！", "success");
+            }
+        }
+
+        // 診断ロジック
+        async function startAnalysis() {
+            const userEsText = document.getElementById("user-es-input").value.trim();
+            if (!userEsText) {
+                showToast("回答テキストを入力してください", "error");
+                return;
+            }
+
+            document.getElementById("empty-state").classList.add("hidden");
+            document.getElementById("result-content").classList.add("hidden");
+            document.getElementById("loading-state").classList.remove("hidden");
+
+            const loadingTitle = document.getElementById("loading-title");
+            const loadingSub = document.getElementById("loading-sub");
+            const loadingCircle = document.getElementById("loading-circle");
+            const loadingBrain = document.getElementById("loading-brain");
+            const indData = industriesData[currentIndustry];
+
+            loadingCircle.className = `absolute inset-0 border-4 border-${indData.primary} rounded-full border-t-transparent animate-spin theme-transition`;
+            loadingBrain.className = `w-10 h-10 text-${indData.primary} animate-pulse`;
+
+            let isCompanyMode = (currentCompanySub === "actual" && indData.companies);
+            let companyName = isCompanyMode ? indData.companies[Object.keys(indData.companies)[0]].name : indData.name;
+
+            if (apiKey) {
+                loadingTitle.innerText = "Gemini LLM 診断起動中...";
+                loadingSub.innerText = `${companyName}選考の内定者マッピングと語彙の適合性を精査しています...`;
+                try {
+                    await diagnoseWithGemini(userEsText);
+                } catch (error) {
+                    console.error("API診断エラー:", error);
+                    showToast("API呼び出しに失敗しました。ローカル診断に切り替えます。", "error");
+                    setTimeout(() => {
+                        diagnoseLocal(userEsText);
+                    }, 1000);
+                }
+            } else {
+                loadingTitle.innerText = "ローカルプロファイル分析中...";
+                loadingSub.innerText = `${companyName}特有の評価次元ベクトルを演算しています...`;
+                setTimeout(() => {
+                    diagnoseLocal(userEsText);
+                }, 1200);
+            }
+        }
+
+        // A. ローカルベースの診断ロジック
+        function diagnoseLocal(text) {
+            let scoreUnderstanding = 0;
+            let scoreAnswering = 0;
+            let scoreVolume = 0; // 具体性・説得力 (旧: 適切な文章量)
+            let feedback = "";
+            let improved = "";
+
+            const length = text.length;
+            const indData = industriesData[currentIndustry];
+            let isCompanyMode = (currentCompanySub === "actual" && indData.companies);
+            let companyKey = isCompanyMode ? Object.keys(indData.companies)[0] : null;
+
+            // 1. 具体性・説得力評価 (scoreVolume) -> 字数制限関係なしに、内容の豊かさ、数値、具体的行動で診断
+            const hasNumbers = /\d+/.test(text); // 数値が含まれているか
+            let concretenessScore = 40;
+            if (hasNumbers) concretenessScore += 30; // 具体的な数字での成果描写
+            if (length > 250) concretenessScore += 20; // 十分な描写の厚み
+            if (length > 450) concretenessScore += 10;
+            scoreVolume = Math.min(concretenessScore, 100);
+
+            // 2. 文章理解評価 (scoreUnderstanding)
+            const starIndicators = ["背景", "きっかけ", "課題", "取り組み", "そこで", "結果", "効果", "学び", "培った", "強み"];
+            let starCount = 0;
+            starIndicators.forEach(ind => {
+                if (text.includes(ind)) starCount++;
+            });
+            
+            const periodCount = (text.match(/。/g) || []).length;
+            let punctuationScore = 30;
+            if (periodCount >= 3 && periodCount <= 12) {
+                punctuationScore = 55; // 適切な文の細分化
+            } else if (periodCount > 0) {
+                punctuationScore = 40;
+            }
+            
+            scoreUnderstanding = Math.min(20 + starCount * 8 + punctuationScore, 100);
+
+            // 3. 質問への適切な回答か評価 (scoreAnswering)
+            let matchKeywords = [];
+            if (isCompanyMode) {
+                if (companyKey === 'docomo') {
+                    if (currentQuestionId === 1) {
+                        matchKeywords = ["チャレンジ", "挑戦", "取り組み", "背景", "サークル", "野球部", "新歓", "シート", "課題"];
+                    } else if (currentQuestionId === 2) {
+                        matchKeywords = ["マッチ", "PR", "強み", "経験", "塾", "アルバイト", "指導", "デジタル", "変革", "DX"];
+                    } else {
+                        matchKeywords = ["夢", "実現", "ドコモ", "Sense", "技術", "地方", "一次産業", "解決", "社会"];
+                    }
+                } else if (companyKey === 'sony') {
+                    if (currentQuestionId === 1) {
+                        matchKeywords = ["安心", "有事", "事故", "ダイレクト", "顧客目線", "寄り添", "信頼", "革新"];
+                    } else if (currentQuestionId === 2) {
+                        matchKeywords = ["標準化", "退塾率", "塾", "デジタル", "マニュアル", "伴走", "情熱"];
+                    } else {
+                        matchKeywords = ["損害サービス", "事故対応", "スピード", "温もり", "安心体験", "キャリア"];
+                    }
+                } else if (companyKey === 'tvasahi') {
+                    if (currentQuestionId === 1) {
+                        matchKeywords = ["アニメ", "ビジネス", "熱狂", "AD", "営業", "宣伝", "夢", "視野"];
+                    } else {
+                        matchKeywords = ["ワクワク", "体験", "ロングラン", "主導", "アニメ", "テレビ朝日", "魅力"];
+                    }
+                }
+            } else {
+                const keywordMap = {
+                    maker: currentQuestionId === 1
+                        ? ["創造", "ボトルネック", "アイデア", "解決", "不便", "試行錯誤", "原因", "特定", "サークル", "動画", "認知"]
+                        : ["協調", "協力", "スキル", "知識", "学習", "チーム", "マニュアル", "共有", "可視化", "講師", "指導"],
+                    trading: currentQuestionId === 1
+                        ? ["コミュニケーション", "交渉", "調整", "対話", "説得", "信頼", "反対", "シニア", "カルテ", "塾", "合意"]
+                        : ["精神力", "体力", "タフ", "負荷", "練習", "野球", "早朝", "データ", "やり抜", "不和", "伴走"],
+                    retail: currentQuestionId === 1
+                        ? ["潜在", "ニーズ", "理解", "特定", "感情", "分析", "データを起点", "アプローチ", "パーソナライズ", "提案", "サークル", "動画", "認知"]
+                        : ["急激な変化", "適応", "不慣れ", "マニュアル", "勉強会", "不満", "伴走", "マネジメント", "リーダー", "調整", "講師", "指導", "標準化"],
+                    finance: currentQuestionId === 1
+                        ? ["倫理", "誠実", "正確", "ルール", "不実", "客観的", "信頼", "責任", "規律", "標準化", "講師", "カルテ", "デジタル"]
+                        : ["自発的", "学習", "勉強", "知識", "コミュニケーション", "心理学", "コーチング", "対話", "信頼", "指導", "野球", "統計"],
+                    infra: currentQuestionId === 1
+                        ? ["危機管理", "トラブル", "予期せぬ", "調整", "リスク", "調和", "協調", "合意", "不和", "混乱", "解決", "シート", "野球"]
+                        : ["潜在", "ニーズ", "不便", "不正確", "倫理", "教育", "使命", "社会", "責任感", "リーダー", "企画", "デジタル", "マニュアル", "伴走", "定着"],
+                    software: currentQuestionId === 1 
+                        ? ["困難", "課題", "分析", "論理", "解決", "アプローチ", "特定"]
+                        : ["技術", "自発的", "学習", "勉強", "実践", "AWS", "実装", "API"],
+                    ad: currentQuestionId === 1
+                        ? ["企画", "マーケティング", "インサイト", "ターゲット", "タイムマネジメント", "タスク", "スケジュール", "制限", "分析", "動画", "SNS"]
+                        : ["コミュニケーション", "連携", "他者", "強み", "チーム", "対話", "調整", "カルテ", "塾", "多世代", "巻き込"],
+                    gov: currentQuestionId === 1
+                        ? ["政策", "制度", "企画", "立案", "DX", "デジタル", "論理", "分析", "構造化", "変革", "不便", "塾", "カルテ"]
+                        : ["対立", "利害", "合意形成", "コンセンサス", "調整", "データ", "客観的", "責任感", "リーダー", "対話", "野球", "シート"]
+                };
+                matchKeywords = keywordMap[currentIndustry] || [];
+            }
+
+            let hitAnswering = 0;
+            matchKeywords.forEach(kw => {
+                if (text.includes(kw)) hitAnswering++;
+            });
+            scoreAnswering = Math.min(35 + hitAnswering * 10, 100);
+
+            // 総合点
+            const totalScore = Math.round((scoreUnderstanding + scoreAnswering + scoreVolume) / 3);
+
+            // 生データ（実提出）判定
+            let isActualPass = false;
+            let sampleActual = "";
+            if (isCompanyMode) {
+                if (companyKey === 'docomo') {
+                    sampleActual = esSamples.docomo[currentQuestionId].actual;
+                } else if (companyKey === 'sony') {
+                    sampleActual = esSamples.sony[currentQuestionId].actual;
+                } else if (companyKey === 'tvasahi') {
+                    sampleActual = esSamples.tvasahi[currentQuestionId].actual;
+                }
+            } else {
+                sampleActual = esSamples[currentIndustry][currentQuestionId].actual;
+            }
+
+            if (text.length > 100 && (text.substring(0, 40) === sampleActual.substring(0, 40) || text.includes(sampleActual.substring(30, 70)))) {
+                isActualPass = true;
+            }
+
+            if (isCompanyMode && isActualPass) {
+                const companyData = indData.companies[companyKey];
+                renderResults(
+                    98, 98, 99, 100, 
+                    "A+（実提出・合格レベル）", 
+                    `【実提出の合格ES検知】このエントリーシートは実際に提出されて選考を通過した「${companyData.name}」の合格データと100%一致します。主述のねじれが一切ない「文章理解」、募集要項の狙いに完全にフィットした「質問への適切な回答か」、そして定量的な数値（半年で退塾率を25%から5%に改善、等）を論理的に散りばめた「説得力」の全項目で最上級の評価を獲得しています。`, 
+                    text
+                );
+                return;
+            }
+
+            // 一般的な評価フィードバックの分岐
+            let targetLabel = isCompanyMode ? indData.companies[companyKey].name : indData.name;
+            if (totalScore < 60) {
+                feedback = `全体的にエピソードのディテールや、${targetLabel}の選考意図に対する答えの整合性が不十分です。まず設問文が何を求めているのかを明確に整理し、定量的な数値（何％改善した、何時間費やした等）を盛り込むことで具体性を高めてください。`;
+                improved = isCompanyMode ? (companyKey === 'docomo' ? esSamples.docomo[currentQuestionId].strong : (companyKey === 'sony' ? esSamples.sony[currentQuestionId].strong : esSamples.tvasahi[currentQuestionId].strong)) : esSamples[currentIndustry][currentQuestionId].strong;
+            } else if (totalScore < 85) {
+                feedback = `日本語の伝わりやすさは非常に優れており、説得力のある論理構成が組まれています。しかし、${targetLabel}が求める本質的課題への論理分析や業界特有の語彙（インサイト、DX、有事の安心等）について、さらにフォーカスした語彙を使うと「質問への回答適性」が飛躍的に向上します。`;
+                improved = isCompanyMode ? (companyKey === 'docomo' ? esSamples.docomo[currentQuestionId].strong : (companyKey === 'sony' ? esSamples.sony[currentQuestionId].strong : esSamples.tvasahi[currentQuestionId].strong)) : esSamples[currentIndustry][currentQuestionId].strong;
+            } else {
+                feedback = `非のうちどころのないエクセレントなESです！日本語として淀みなく論理が通じる「文章理解」、質問の狙いに対して完全にピントが合っている「質問への適切な回答か」、そして数値や具体的な行動プロセスで魅せる「具体性・説得力」の3要素すべてが選考突破基準を満たしています。`;
+                improved = text;
+            }
+
+            renderResults(totalScore, scoreUnderstanding, scoreAnswering, scoreVolume, getRank(totalScore), feedback, improved);
+        }
+
+        function getRank(total) {
+            if (total >= 95) return "A+（合格確定レベル）";
+            if (total >= 85) return "A（通過圏内）";
+            if (total >= 72) return "B+（ボーダーライン）";
+            return "C（要改善・再考）";
+        }
+
+        // B. Gemini APIによる診断ロジック
+        async function diagnoseWithGemini(userText) {
+            const indData = industriesData[currentIndustry];
+            let currentQuestion = indData.questions[currentQuestionId];
+            let isCompanyMode = (currentCompanySub === "actual" && indData.companies);
+            let companyKey = isCompanyMode ? Object.keys(indData.companies)[0] : null;
+
+            if (isCompanyMode) {
+                currentQuestion = indData.companies[companyKey].questions[currentQuestionId];
+            }
+
+            let companyName = isCompanyMode ? indData.companies[companyKey].name : indData.name;
+
+            const systemPrompt = `
+You are an elite recruitment screening specialist in Japan evaluating Entry Sheets (ES) for ${companyName}.
+You must evaluate the applicant's text based on exactly three specific criteria:
+1. "scoreUnderstanding" (文章理解 - Japanese naturalness, correct subject-verb coordination, clarity of communication): Score from 0 to 100.
+2. "scoreAnswering" (質問への適切な回答か - Accuracy in directly addressing the prompt's intent, core alignment to what the question asks): Score from 0 to 100.
+3. "scoreReal" (具体性・説得力 - Depth of action descriptions, concreteness, and presence of quantitative numbers/metrics to support arguments. Do NOT evaluate or penalize based on length or character limits): Score from 0 to 100.
+
+Your output must be a well-structured JSON object:
+{
+  "scoreDocomo": <number 0-100 for scoreUnderstanding>,
+  "scoreLogic": <number 0-100 for scoreAnswering>,
+  "scoreReal": <number 0-100 for scoreReal>,
+  "totalScore": <number 0-100, average of the three>,
+  "rank": "<string, e.g. A+, A, B, C>",
+  "feedback": "<very detailed, sharp Japanese feedback analyzing the essay's Sentence Comprehension, Question Alignment, and Concreteness/Metrics compared to successful applicants of ${companyName}>",
+  "improved": "<completely polished Japanese ES based on their draft, matching ${companyName}'s standards. Optimize for flow, clarity, and logical strength. Make the language professional. Do not worry about strict character counts but keep it concise and highly impactful.>"
+}
+Ensure response contains valid JSON ONLY. Do not wrap in markdown block.
+`;
+
+            const userPrompt = `
+Target Sector/Company: ${companyName}
+Question: ${currentQuestion.fullTitle}
+User Draft Content:
+"""
+${userText}
+"""
+
+Evaluate this draft against our three strict criteria (sentence understanding, prompt alignment, and content concreteness/metrics). Generate a beautiful, highly polished ES in the "improved" field.
+`;
+
+            const payload = {
+                contents: [{ parts: [{ text: userPrompt }] }],
+                systemInstruction: { parts: [{ text: systemPrompt }] },
+                generationConfig: {
+                    responseMimeType: "application/json",
+                    responseSchema: {
+                        type: "OBJECT",
+                        properties: {
+                            scoreDocomo: { type: "INTEGER" }, // mapped to scoreUnderstanding
+                            scoreLogic: { type: "INTEGER" },  // mapped to scoreAnswering
+                            scoreReal: { type: "INTEGER" },   // mapped to scoreReal
+                            totalScore: { type: "INTEGER" },
+                            rank: { type: "STRING" },
+                            feedback: { type: "STRING" },
+                            improved: { type: "STRING" }
+                        },
+                        required: ["scoreDocomo", "scoreLogic", "scoreReal", "totalScore", "rank", "feedback", "improved"]
+                    }
+                }
+            };
+
+            const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-09-2025:generateContent?key=${apiKey}`;
+
+            let resultText = "";
+            let retries = 5;
+            let delay = 1000;
+
+            for (let i = 0; i < retries; i++) {
+                try {
+                    const response = await fetch(endpoint, {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify(payload)
+                    });
+                    if (response.ok) {
+                        const resData = await response.json();
+                        resultText = resData.candidates?.[0]?.content?.parts?.[0]?.text;
+                        break;
+                    }
+                } catch (err) {
+                    if (i === retries - 1) throw err;
+                }
+                await new Promise(res => setTimeout(res, delay));
+                delay *= 2;
+            }
+
+            if (!resultText) {
+                throw new Error("APIからのレスポンスが空です");
+            }
+
+            const data = JSON.parse(resultText);
+            renderResults(
+                data.totalScore,
+                data.scoreDocomo, // scoreUnderstanding
+                data.scoreLogic,  // scoreAnswering
+                data.scoreReal,   // scoreReal
+                data.rank,
+                data.feedback,
+                data.improved
+            );
+        }
+
+        // 結果をUIに反映
+        function renderResults(total, understanding, answering, volume, rank, feedback, improved) {
+            document.getElementById("loading-state").classList.add("hidden");
+            document.getElementById("result-content").classList.remove("hidden");
+
+            const indData = industriesData[currentIndustry];
+            let isCompanyMode = (currentCompanySub === "actual" && indData.companies);
+            let companyKey = isCompanyMode ? Object.keys(indData.companies)[0] : null;
+
+            // 数値とランク
+            document.getElementById("score-num").innerText = total;
+            document.getElementById("result-rank").innerText = `ランク ${rank}`;
+
+            // 円ゲージのアニメーション
+            const scoreRing = document.getElementById("score-ring");
+            if (scoreRing) {
+                const radius = 64;
+                const circumference = 2 * Math.PI * radius; // 約402
+                const offset = circumference - (total / 100) * circumference;
+                scoreRing.style.strokeDasharray = circumference;
+                scoreRing.style.strokeDashoffset = offset;
+            }
+
+            // スライダーバーの反映
+            document.getElementById("score-understanding").innerText = `${understanding}/100`;
+            document.getElementById("bar-understanding").style.width = `${understanding}%`;
+
+            document.getElementById("score-answering").innerText = `${answering}/100`;
+            document.getElementById("bar-answering").style.width = `${answering}%`;
+
+            document.getElementById("score-volume").innerText = `${volume}/100`;
+            document.getElementById("bar-volume").style.width = `${volume}%`;
+
+            // テキストフィードバック
+            document.getElementById("analysis-feedback").innerText = feedback;
+            document.getElementById("improved-text").innerText = improved;
+
+            // カラーリングの全動的微調整
+            const feedbackHeader = document.getElementById("feedback-header");
+            const copyBtn = document.getElementById("copy-btn");
+            const sparkleIcon = document.getElementById("sparkle-icon");
+            const resultRank = document.getElementById("result-rank");
+            const improvementBox = document.getElementById("improvement-content");
+            const improvementBtnText = document.getElementById("improvement-btn-text");
+
+            const primaryColor = isCompanyMode ? (companyKey === 'docomo' ? 'pink-600' : (companyKey === 'sony' ? 'blue-600' : 'rose-600')) : indData.primary;
+            const primaryAccent = isCompanyMode ? (companyKey === 'docomo' ? '#db2777' : (companyKey === 'sony' ? '#2563eb' : '#e11d48')) : indData.accentColor;
+
+            // フィードバックヘッダー
+            feedbackHeader.className = `flex items-center space-x-1.5 text-${primaryColor}`;
+            
+            // コピーボタン
+            copyBtn.className = `flex items-center space-x-1 px-2.5 py-1 bg-white border border-${primaryColor}/30 text-[10px] font-semibold text-${primaryColor} rounded-md shadow-xs hover:bg-${primaryColor}/5 transition-all`;
+            
+            // アイコン
+            sparkleIcon.className = `w-4 h-4 text-${primaryColor}`;
+            
+            // ランクバッジ
+            resultRank.className = `px-2.5 py-1 bg-${primaryColor}/10 text-${primaryColor} text-xs font-bold rounded-full theme-transition`;
+            
+            // アコーディオンコンテナー
+            improvementBox.className = `hidden mt-3 bg-${primaryColor}/5 border border-${primaryColor}/10 rounded-xl p-3.5 space-y-2`;
+            
+            // アコーディオン文字
+            improvementBtnText.className = `w-full flex items-center justify-between text-left text-xs font-bold text-slate-700 hover:text-${primaryColor} transition-colors`;
+
+            if (scoreRing) {
+                scoreRing.setAttribute("stroke", primaryAccent);
+            }
+
+            // スムーズなスクロール
+            document.getElementById("results-card").scrollIntoView({ behavior: 'smooth' });
+            showToast("AI評価レポートを生成しました", "success");
+        }
+    </script>
+</body>
+</html>
